@@ -1,0 +1,109 @@
+/**
+ * Detached-SVG export pipeline for SVG, PNG, and printable HTML outputs.
+ */
+
+import type { ExportFormat, ExportOptions, ExportResult, ThemeMode } from '@oaksjs/plugin';
+import { escapeHtml, serializeSvg, svgToPngArrayBuffer } from '@oaksjs/plugin/helpers';
+import type { ArbreNode } from './adapter.js';
+import { renderArbreFan } from './fan-renderer.js';
+import type { ArbreMessages } from './i18n.js';
+import type { PluginSettings } from './settings.js';
+
+export interface FanExportParams {
+  hierarchy: ArbreNode;
+  rootPersonId: string | null;
+  settings: PluginSettings;
+  theme: ThemeMode;
+  messages: ArbreMessages;
+  format: ExportFormat;
+  options?: ExportOptions;
+}
+
+/**
+ * Renders the fan chart onto a clean detached `<svg>` (with title and without selection outline)
+ * and serializes it into the requested OAKS `ExportFormat`.
+ */
+export async function exportFanChart(params: FanExportParams): Promise<ExportResult> {
+  const { hierarchy, rootPersonId, settings, theme, messages, format, options } = params;
+
+  // Mount inside an off-screen wrapper so text auto-fitting can measure glyphs without
+  // leaking positioning styles onto the exported <svg> element itself.
+  const hostEl = document.createElement('div');
+  hostEl.style.position = 'fixed';
+  hostEl.style.left = '-99999px';
+  hostEl.style.top = '-99999px';
+  hostEl.style.pointerEvents = 'none';
+  const exportSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  hostEl.append(exportSvg);
+  document.body.append(hostEl);
+
+  try {
+    const rootLabel = `${hierarchy.name} ${hierarchy.surname}`.trim();
+    const title =
+      typeof options?.title === 'string' && options.title.trim() ? options.title.trim() : rootLabel;
+    renderArbreFan(exportSvg, hierarchy, {
+      ...settings,
+      theme,
+      selectedPersonId: null,
+      dimensions: 1200,
+      title,
+    });
+
+    const safeBase = (rootPersonId || 'arbre-o-matic').replace(/[^a-zA-Z0-9_-]+/g, '_');
+
+    if (format === 'svg') {
+      const data = await serializeSvg(exportSvg, { inlineBlobImages: false });
+      return {
+        mimeType: 'image/svg+xml',
+        data,
+        filename: `${safeBase}-arbre-o-matic.svg`,
+      };
+    }
+
+    if (format === 'png') {
+      const scale = typeof options?.scale === 'number' && options.scale > 0 ? options.scale : 2;
+      const backgroundColor =
+        typeof options?.backgroundColor === 'string'
+          ? options.backgroundColor
+          : theme === 'dark'
+            ? '#0f172a'
+            : '#ffffff';
+      const data = await svgToPngArrayBuffer(exportSvg, {
+        scale,
+        backgroundColor,
+        inlineBlobImages: false,
+      });
+      return {
+        mimeType: 'image/png',
+        data,
+        filename: `${safeBase}-arbre-o-matic.png`,
+      };
+    }
+
+    if (format === 'print-html') {
+      const svgText = await serializeSvg(exportSvg, { inlineBlobImages: false });
+      const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(`${messages.title} — ${rootLabel}`)}</title>
+  <style>
+    @page { margin: 10mm; size: landscape; }
+    html, body { margin: 0; padding: 8px; background: #fff; }
+    svg { width: 100%; height: auto; max-height: 100vh; display: block; margin: 0 auto; }
+  </style>
+</head>
+<body>${svgText}</body>
+</html>`;
+      return {
+        mimeType: 'text/html',
+        data: html,
+        filename: `${safeBase}-arbre-o-matic.html`,
+      };
+    }
+
+    throw new Error(`Unsupported export format: ${format}`);
+  } finally {
+    hostEl.remove();
+  }
+}
