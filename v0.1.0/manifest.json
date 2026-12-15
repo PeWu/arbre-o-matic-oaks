@@ -1,0 +1,36 @@
+{
+  "id": "arbre-o-matic-oaks",
+  "title": "Arbre-o-matic Fan Chart",
+  "description": "Genealogical fan chart ported from Florian Cassayre's Arbre-o-matic: concentric marriage rings, chronological time-weighted spacing, 11 data-driven color schemes, auto-fitted curved and radial SVG text, pan/zoom, and SVG/PNG/print exports.",
+  "author": "Przemek Wiech (ported from Florian Cassayre / Arbre-o-matic)",
+  "homepageUrl": "https://github.com/PeWu/arbre-o-matic-oaks",
+  "protocolVersion": "1",
+  "networkAccess": [],
+  "supportedFormats": [
+    "simple"
+  ],
+  "capabilities": {
+    "queries": [
+      "getAncestors",
+      "getPeople"
+    ],
+    "requiresCompleteDataset": false
+  },
+  "version": "0.1.0",
+  "license": "MIT",
+  "repositoryUrl": "https://github.com/PeWu/arbre-o-matic-oaks",
+  "readme": "Genealogical fan chart (_éventail généalogique_) ported from **[Arbre-o-matic](https://github.com/FlorianCassayre/Arbre-o-matic)** (MIT, Copyright © 2019 Florian Cassayre) for offline OAKS v1 hosts.\n\n### Highlights\n\n- **Concentric marriage rings:** Optional arc bands between each parent couple displaying marriage date and place.\n- **Chronological time-weighted spacing:** Scales radial generation depths proportionally to real birth-year intervals.\n- **11 data-driven color schemes:** Sex, Generation, Surname, Birth Town, Birth Region/Country, Lifespan, Marriage Age, Birth Year, Occupation, Children Count, or Classic Monochrome — with automatic light/dark contrast text.\n- **Curved and radial typography:** Curved SVG `<textPath>` along inner arcs, radial labels on outer rings (up to 10 generations), and binary-search font-size auto-fitting so labels stay inside their wedges.\n- **Interactive exploration & exports:** Smooth D3 pan/zoom, click to select, double-click or focus pill to re-root, and standalone **SVG**, **PNG**, and printable HTML exports.",
+  "changelog": [
+    {
+      "version": "0.1.0",
+      "date": "2026-12-15",
+      "changes": [
+        "Initial standalone OAKS v1 release ported from Florian Cassayre's Arbre-o-matic fan chart",
+        "Supports concentric marriage rings, chronological time-weighted spacing, 11 color schemes, 180°–360° fan angles, 2–10 generations, smooth D3 pan/zoom, EN/PL/FR localization, light/dark themes, and SVG/PNG/printable HTML exports"
+      ]
+    }
+  ],
+  "releaseDate": "2026-12-15",
+  "bundleUrl": "https://pewu.github.io/arbre-o-matic-oaks/v0.1.0/plugin.js",
+  "sha256": "0d22f3e055a80a762a04bc0bd5eedb32ba3d54067cfd02eaa34eb78a3d524084"
+}
