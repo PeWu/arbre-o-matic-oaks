@@ -118,7 +118,7 @@ const PL: ArbreMessages = {
   zoomIn: 'Powiększ',
   zoomOut: 'Pomniejsz',
   zoomFit: 'Dopasuj widok',
-  setAsRoot: 'Ustaw jako korzeń',
+  setAsRoot: 'Pokaż drzewo dla tej osoby',
   sosaLabel: (n) => `Sosa #${n}`,
 };
 
