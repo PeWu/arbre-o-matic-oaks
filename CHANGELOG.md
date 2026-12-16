@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.1] - 2026-12-16
+
+- Add Polish (`pl`) title and description to `manifest.locales`
+- Update Polish `setAsRoot` label to "Pokaż drzewo dla tej osoby"
+
 ## [0.1.0] - 2026-12-15
 
 - Initial standalone OAKS v1 release ported from Florian Cassayre's Arbre-o-matic fan chart
