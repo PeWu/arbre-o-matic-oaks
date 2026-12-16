@@ -2,6 +2,12 @@
   "id": "arbre-o-matic-oaks",
   "title": "Arbre-o-matic Fan Chart",
   "description": "Genealogical fan chart ported from Florian Cassayre's Arbre-o-matic: concentric marriage rings, chronological time-weighted spacing, 11 data-driven color schemes, auto-fitted curved and radial SVG text, pan/zoom, and SVG/PNG/print exports.",
+  "locales": {
+    "pl": {
+      "title": "Wykres wachlarzowy Arbre-o-matic",
+      "description": "Genealogiczny wykres wachlarzowy przeniesiony z Arbre-o-matic Floriana Cassayre'a: koncentryczne pierścienie małżeństw, chronologiczne proporcje czasu, 11 schematów kolorów opartych na danych, automatycznie dopasowywany zakrzywiony i promieniowy tekst SVG, przesuwanie/powiększanie oraz eksport do SVG, PNG i druku."
+    }
+  },
   "author": "Przemek Wiech (ported from Florian Cassayre / Arbre-o-matic)",
   "homepageUrl": "https://github.com/PeWu/arbre-o-matic-oaks",
   "protocolVersion": "1",
