@@ -14,9 +14,9 @@ Load this plugin in any OAKS v1 shell using its versioned manifest URL:
 
 - **Concentric marriage rings:** Displays marriage dates and places between parent couples
 - **Chronological spacing:** Optional time-weighted radial depths based on real birth-year intervals
-- **11 color schemes:** Sex, Generation, Surname, Birth Town, Birth Region/Country, Lifespan, Marriage Age, Birth Year, Occupation, Children Count, and Classic Monochrome
+- **11 color schemes:** Sex, Generation, Surname, Birth town, Birth region/country, Lifespan, Marriage age, Birth year, Occupation, Children count, and Classic monochrome
 - **Adaptive SVG typography:** Curved arc labels for inner generations, radial labels for outer rings (2–10 generations), and automatic font-size fitting
-- **Interactive exploration & exports:** Smooth D3 pan/zoom, click to select, double-click or selection pill to re-root, EN/PL/FR localization, light/dark themes, and SVG/PNG/printable HTML exports
+- **Interactive exploration & exports:** Smooth pan and zoom, click to select, double-click or use the selection pill to re-root, EN/PL/FR localization, light/dark themes, and SVG/PNG/printable HTML exports
 - **Zero-egress offline bundle:** Runs inside `<iframe sandbox="allow-scripts">` with zero external network requests
 
 ## Development
