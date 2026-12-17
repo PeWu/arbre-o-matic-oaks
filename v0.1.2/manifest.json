@@ -1,0 +1,61 @@
+{
+  "id": "arbre-o-matic-oaks",
+  "title": "Arbre-o-matic Fan Chart",
+  "description": "Genealogical fan chart based on Florian Cassayre's Arbre-o-matic, with marriage rings, time-weighted generations, 11 color schemes, smooth pan and zoom, and SVG, PNG, and print exports.",
+  "locales": {
+    "pl": {
+      "title": "Wykres wachlarzowy Arbre-o-matic",
+      "description": "Genealogiczny wykres wachlarzowy oparty na Arbre-o-matic Floriana Cassayre'a: pierścienie małżeństw, chronologiczne skalowanie pokoleń, 11 schematów kolorów, płynne przesuwanie i powiększanie oraz eksport do SVG i PNG i obsługa drukowania."
+    },
+    "fr": {
+      "title": "Éventail Arbre-o-matic",
+      "description": "Éventail généalogique basé sur Arbre-o-matic de Florian Cassayre : anneaux de mariage, espacement chronologique des générations, 11 palettes de couleurs, navigation fluide et exports SVG, PNG et impression."
+    }
+  },
+  "author": "Przemek Wiech (based on Arbre-o-matic)",
+  "homepageUrl": "https://github.com/PeWu/arbre-o-matic-oaks",
+  "protocolVersion": "1",
+  "networkAccess": [],
+  "supportedFormats": [
+    "simple"
+  ],
+  "capabilities": {
+    "queries": [
+      "getAncestors",
+      "getPeople"
+    ],
+    "requiresCompleteDataset": false
+  },
+  "version": "0.1.2",
+  "license": "MIT",
+  "repositoryUrl": "https://github.com/PeWu/arbre-o-matic-oaks",
+  "readme": "Genealogical fan chart (_éventail généalogique_) ported from [Arbre-o-matic](https://github.com/FlorianCassayre/Arbre-o-matic) (MIT, Copyright © 2019 Florian Cassayre).\n\n### Highlights\n\n- **Concentric marriage rings:** Optional arc bands between each parent couple displaying marriage date and place.\n- **Chronological time-weighted spacing:** Scales radial generation depths proportionally to real birth-year intervals.\n- **11 data-driven color schemes:** Sex, Generation, Surname, Birth town, Birth region/country, Lifespan, Marriage age, Birth year, Occupation, Children count, or Classic monochrome — with automatic light/dark contrast text.\n- **Curved and radial typography:** Curved labels along inner arcs, radial labels on outer rings (up to 10 generations), and automatic text sizing so labels fit cleanly inside their wedges.\n- **Interactive exploration & exports:** Smooth pan and zoom, click to select, double-click or use the selection pill to re-root, and standalone **SVG**, **PNG**, and printable HTML exports.",
+  "changelog": [
+    {
+      "version": "0.1.2",
+      "date": "2026-12-17",
+      "changes": [
+        "Polish English, Polish, and French UI copy, docs, and manifest"
+      ]
+    },
+    {
+      "version": "0.1.1",
+      "date": "2026-12-16",
+      "changes": [
+        "Add Polish title and description to the plugin manifest",
+        "Update Polish re-root button label to \"Pokaż drzewo dla tej osoby\""
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-15",
+      "changes": [
+        "Initial standalone OAKS v1 release ported from Florian Cassayre's Arbre-o-matic fan chart",
+        "Supports concentric marriage rings, chronological time-weighted spacing, 11 color schemes, 180°–360° fan angles, 2–10 generations, smooth pan and zoom, EN/PL/FR localization, light/dark themes, and SVG/PNG/printable HTML exports"
+      ]
+    }
+  ],
+  "releaseDate": "2026-12-17",
+  "bundleUrl": "https://pewu.github.io/arbre-o-matic-oaks/v0.1.2/plugin.js",
+  "sha256": "7936ba530d6d86a7c4d3f9b0b005556a94bd72254690b3b981305ef21a57d957"
+}
