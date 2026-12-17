@@ -35,6 +35,7 @@ class ArbreFanController {
   private viewport!: ArbreViewport;
   private settings: PluginSettings;
   private theme: ThemeMode;
+  private locale: string;
   private messages: ArbreMessages;
   private currentRootId: string | null;
   private selectedPersonId: string | null;
@@ -46,7 +47,8 @@ class ArbreFanController {
     this.ctx = ctx;
     this.settings = parseSettings(init.settings);
     this.theme = init.theme === 'dark' ? 'dark' : 'light';
-    this.messages = getMessages(init.locale);
+    this.locale = init.locale ?? 'en';
+    this.messages = getMessages(this.locale);
     this.currentRootId = init.rootPersonId ?? null;
     this.selectedPersonId = init.selectedPersonId ?? null;
   }
@@ -97,6 +99,7 @@ class ArbreFanController {
 
   /** Updates UI strings and re-emits the localized settings schema. */
   setLocale(locale: string): void {
+    this.locale = locale;
     this.messages = getMessages(locale);
     this.viewport.setMessages(this.messages);
     this.ctx.setSettingsSchema(buildSettingsSchema(locale));
@@ -117,6 +120,7 @@ class ArbreFanController {
       rootPersonId: this.currentRootId,
       settings: this.settings,
       theme: this.theme,
+      locale: this.locale,
       messages: this.messages,
       format,
       options,

@@ -14,6 +14,7 @@ export interface FanExportParams {
   rootPersonId: string | null;
   settings: PluginSettings;
   theme: ThemeMode;
+  locale?: string;
   messages: ArbreMessages;
   format: ExportFormat;
   options?: ExportOptions;
@@ -24,7 +25,7 @@ export interface FanExportParams {
  * and serializes it into the requested OAKS `ExportFormat`.
  */
 export async function exportFanChart(params: FanExportParams): Promise<ExportResult> {
-  const { hierarchy, rootPersonId, settings, theme, messages, format, options } = params;
+  const { hierarchy, rootPersonId, settings, theme, locale, messages, format, options } = params;
 
   // Mount inside an off-screen wrapper so text auto-fitting can measure glyphs without
   // leaking positioning styles onto the exported <svg> element itself.
@@ -82,8 +83,10 @@ export async function exportFanChart(params: FanExportParams): Promise<ExportRes
 
     if (format === 'print-html') {
       const svgText = await serializeSvg(exportSvg, { inlineBlobImages: false });
+      const norm = (locale ?? 'en').toLowerCase();
+      const lang = norm.startsWith('pl') ? 'pl' : norm.startsWith('fr') ? 'fr' : 'en';
       const html = `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head>
   <meta charset="utf-8" />
   <title>${escapeHtml(`${messages.title} — ${rootLabel}`)}</title>
