@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2] - 2026-12-17
+
+- Polish English, Polish, and French UI copy, docs, and manifest
+
 ## [0.1.1] - 2026-12-16
 
 - Add Polish title and description to the plugin manifest
