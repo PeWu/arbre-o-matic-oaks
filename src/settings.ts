@@ -67,13 +67,12 @@ export function buildSettingsSchema(locale: string): SettingsSchema {
         fields: [
           {
             key: 'generations',
-            type: 'select',
+            type: 'number',
             label: m.generations,
-            default: '6',
-            options: Array.from({ length: 9 }, (_, i) => {
-              const v = String(i + 2);
-              return { value: v, label: v };
-            }),
+            min: 2,
+            max: 10,
+            step: 1,
+            default: 6,
           },
           {
             key: 'angle',

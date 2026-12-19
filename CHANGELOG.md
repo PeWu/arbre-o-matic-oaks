@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.3] - 2026-12-19
+
+- Switch the `generations` setting from dropdown select to a numeric stepper (`type: 'number'`).\n- Align CSS tokens with `--oaks-*`, set `color-scheme`, and add `:focus-visible` outlines on viewport controls.
+
 ## [0.1.2] - 2026-12-17
 
 - Polish English, Polish, and French UI copy, docs, and manifest

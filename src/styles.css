@@ -1,25 +1,31 @@
 /* Arbre-o-matic Fan Chart — OAKS v1 Plugin Styles */
 
 :root {
-  --aom-bg: #ffffff;
-  --aom-surface: rgba(255, 255, 255, 0.94);
-  --aom-surface-hover: #f1f5f9;
-  --aom-text: #0f172a;
-  --aom-muted: #64748b;
-  --aom-border: #cbd5e1;
-  --aom-accent: #2563eb;
-  --aom-shadow: 0 2px 12px rgba(15, 23, 42, 0.12);
+  color-scheme: light;
+  --aom-bg: var(--oaks-canvas, #f8fafc);
+  --aom-surface: var(--oaks-surface, rgba(255, 255, 255, 0.94));
+  --aom-surface-hover: var(--oaks-surface-hover, #f1f5f9);
+  --aom-text: var(--oaks-text, #0f172a);
+  --aom-muted: var(--oaks-text-muted, #64748b);
+  --aom-border: var(--oaks-border-strong, #cbd5e1);
+  --aom-accent: var(--oaks-accent, #2563eb);
+  --aom-accent-soft: var(--oaks-accent-soft, rgba(37, 99, 235, 0.14));
+  --aom-accent-text: var(--oaks-accent-text, #1d4ed8);
+  --aom-shadow: var(--oaks-shadow, 0 2px 12px rgba(15, 23, 42, 0.1));
 }
 
 [data-theme='dark'] {
-  --aom-bg: #0f172a;
-  --aom-surface: rgba(30, 41, 59, 0.94);
-  --aom-surface-hover: #334155;
-  --aom-text: #f1f5f9;
-  --aom-muted: #94a3b8;
-  --aom-border: #475569;
-  --aom-accent: #60a5fa;
-  --aom-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+  --aom-bg: var(--oaks-canvas, #0f172a);
+  --aom-surface: var(--oaks-surface, rgba(30, 41, 59, 0.94));
+  --aom-surface-hover: var(--oaks-surface-hover, #334155);
+  --aom-text: var(--oaks-text, #f1f5f9);
+  --aom-muted: var(--oaks-text-muted, #94a3b8);
+  --aom-border: var(--oaks-border-strong, #475569);
+  --aom-accent: var(--oaks-accent, #60a5fa);
+  --aom-accent-soft: var(--oaks-accent-soft, rgba(96, 165, 250, 0.2));
+  --aom-accent-text: var(--oaks-accent-text, #93c5fd);
+  --aom-shadow: var(--oaks-shadow, 0 2px 14px rgba(0, 0, 0, 0.45));
 }
 
 [hidden] {
@@ -129,11 +135,11 @@ body {
 
 .aom-pill-btn {
   flex: 0 0 auto;
-  padding: 3px 8px;
-  border-radius: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
   border: 1px solid var(--aom-accent);
-  background: transparent;
-  color: var(--aom-accent);
+  background: var(--aom-accent-soft);
+  color: var(--aom-accent-text);
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
@@ -142,6 +148,12 @@ body {
 .aom-pill-btn:hover {
   background: var(--aom-accent);
   color: #ffffff;
+}
+
+.aom-pill-btn:focus-visible,
+.aom-toolbar-btn:focus-visible {
+  outline: 2px solid var(--aom-accent);
+  outline-offset: 1px;
 }
 
 /* Floating Zoom Toolbar */

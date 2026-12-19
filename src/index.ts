@@ -57,6 +57,7 @@ class ArbreFanController {
   async mount(): Promise<void> {
     injectStyle(stylesCss, 'arbre-o-matic-styles');
     document.documentElement.dataset.theme = this.theme;
+    document.documentElement.style.colorScheme = this.theme;
     this.viewport = new ArbreViewport(this.messages);
     await this.loadData();
   }
@@ -92,6 +93,7 @@ class ArbreFanController {
   setTheme(theme: ThemeMode): void {
     this.theme = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = this.theme;
+    document.documentElement.style.colorScheme = this.theme;
     if (this.lastHierarchy) {
       this.redrawSvg(false);
     }
