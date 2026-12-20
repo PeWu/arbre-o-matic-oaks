@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.4] - 2026-12-20
+
+- Mount viewport inside `#app` instead of replacing `document.body`
+- Promote color scheme into the primary settings so it appears in host quick-settings bars
+
 ## [0.1.3] - 2026-12-19
 
 - Switch the `generations` setting from dropdown select to a numeric stepper (`type: 'number'`).\n- Align CSS tokens with `--oaks-*`, set `color-scheme`, and add `:focus-visible` outlines on viewport controls.

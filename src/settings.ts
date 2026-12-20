@@ -88,31 +88,6 @@ export function buildSettingsSchema(locale: string): SettingsSchema {
             ],
           },
           {
-            key: 'chronologyMode',
-            type: 'boolean',
-            label: m.chronologyMode,
-            description: m.chronologyDesc,
-            default: false,
-          },
-          {
-            key: 'showMarriages',
-            type: 'boolean',
-            label: m.showMarriages,
-            default: true,
-          },
-          {
-            key: 'showMissing',
-            type: 'boolean',
-            label: m.showMissing,
-            default: false,
-          },
-        ],
-      },
-      {
-        id: 'colors',
-        title: m.sectionColors,
-        fields: [
-          {
             key: 'colorScheme',
             type: 'select',
             label: m.colorScheme,
@@ -130,6 +105,25 @@ export function buildSettingsSchema(locale: string): SettingsSchema {
               { value: 'childrencount', label: m.schemeChildrenCount },
               { value: 'none', label: m.schemeNone },
             ],
+          },
+          {
+            key: 'chronologyMode',
+            type: 'boolean',
+            label: m.chronologyMode,
+            description: m.chronologyDesc,
+            default: false,
+          },
+          {
+            key: 'showMarriages',
+            type: 'boolean',
+            label: m.showMarriages,
+            default: true,
+          },
+          {
+            key: 'showMissing',
+            type: 'boolean',
+            label: m.showMissing,
+            default: false,
           },
         ],
       },

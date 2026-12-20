@@ -32,7 +32,7 @@ export class ArbreViewport {
   constructor(messages: ArbreMessages) {
     this.messages = messages;
 
-    document.body.replaceChildren();
+    const mountEl = document.getElementById('app') ?? document.body;
     this.rootEl = document.createElement('section');
     this.rootEl.className = 'aom-root';
     this.rootEl.setAttribute('aria-label', messages.title);
@@ -83,7 +83,7 @@ export class ArbreViewport {
     this.applyControlLabels();
     toolbar.append(this.outBtn, this.fitBtn, this.inBtn);
     this.rootEl.append(this.viewportEl, this.emptyEl, this.pillEl, toolbar);
-    document.body.append(this.rootEl);
+    mountEl.replaceChildren(this.rootEl);
 
     this.zoomBehavior = d3Zoom<HTMLDivElement, unknown>()
       .scaleExtent([0.2, 6])
