@@ -175,12 +175,20 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     fatherWedge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(onFocusPerson).toHaveBeenCalledWith(expect.objectContaining({ id: 'I2' }));
 
-    // Initial selection ring is in top-layer #selection-overlay and aria-pressed reflects selection
-    expect(svg.querySelectorAll('#selection-overlay .aom-selection-ring')).toHaveLength(1);
+    // Initial selection ring is in top-layer .aom-selection-overlay and aria-pressed reflects selection
+    expect(svg.querySelectorAll('.aom-selection-overlay .aom-selection-ring')).toHaveLength(1);
+    expect(svg.querySelector('#selection-overlay')).toBeNull();
+    expect(svg.querySelector('#individual-boxes')).toBeNull();
     expect(rootWedge.classList.contains('is-selected')).toBe(true);
     expect(rootWedge.getAttribute('aria-pressed')).toBe('true');
     expect(fatherWedge.getAttribute('aria-pressed')).toBe('false');
     expect(emptyWedge.getAttribute('aria-pressed')).toBeNull();
+
+    // Prevented click (e.g. after pan-drag release) must not trigger selection
+    const preventedClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+    preventedClick.preventDefault();
+    fatherWedge.dispatchEvent(preventedClick);
+    expect(onSelectPerson).toHaveBeenCalledTimes(1);
 
     // Updating selection in place preserves the exact same SVG wedge nodes
     updateFanSelection(svg, 'I2');
@@ -189,7 +197,7 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     expect(rootWedge.getAttribute('aria-pressed')).toBe('false');
     expect(fatherWedge.classList.contains('is-selected')).toBe(true);
     expect(fatherWedge.getAttribute('aria-pressed')).toBe('true');
-    expect(svg.querySelectorAll('#selection-overlay .aom-selection-ring')).toHaveLength(1);
+    expect(svg.querySelectorAll('.aom-selection-overlay .aom-selection-ring')).toHaveLength(1);
   });
 
   it('forces light-paper theme for print-html from dark mode, escapes HTML, and sets explicit SVG bg', async () => {
@@ -310,7 +318,20 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     const wedgeBefore = document.querySelector('.aom-wedge[data-person-id="I2"]')!;
     ctrl.setSelected('I2');
     expect(document.querySelector('.aom-wedge[data-person-id="I2"]')).toBe(wedgeBefore);
-    expect(document.querySelectorAll('#selection-overlay .aom-selection-ring')).toHaveLength(1);
+    expect(document.querySelectorAll('.aom-selection-overlay .aom-selection-ring')).toHaveLength(1);
+
+    // Export uses unique per-render <textPath> IDs that never collide with the live viewport SVG
+    const livePathIds = new Set(
+      Array.from(document.querySelectorAll('#aom-svg defs path[id]')).map((el) => el.id),
+    );
+    const exportedSvg = await ctrl.handleExport('svg');
+    const exportPathIds = Array.from(String(exportedSvg.data).matchAll(/id="(aom_[^"]+)"/g)).map(
+      (m) => m[1]!,
+    );
+    expect(exportPathIds.length).toBeGreaterThan(0);
+    for (const id of exportPathIds) {
+      expect(livePathIds.has(id)).toBe(false);
+    }
 
     // Out-of-tree sibling selection still shows re-root pill
     ctrl.setSelected('I_SIBLING');
@@ -333,9 +354,10 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     ctrl.setLocale('fr');
     expect(emptyEl.textContent).toBe(getMessages('fr').loadError);
 
-    // Clean teardown removes plugin root & injected styles without touching unrelated body siblings
+    // Clean teardown removes plugin viewport & injected styles without touching unrelated body siblings
     ctrl.destroy();
-    expect(document.querySelector('.aom-root')).toBeNull();
+    expect(document.querySelector('.aom-viewport')).toBeNull();
+    expect(document.getElementById('aom-svg')).toBeNull();
     expect(document.getElementById('arbre-o-matic-styles')).toBeNull();
     expect(document.getElementById('sibling-sentinel')).not.toBeNull();
   });
@@ -409,7 +431,7 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
       document.querySelector('.aom-wedge[data-person-id="I1"]')?.getAttribute('aria-label'),
     ).toContain('Sosa n°1');
 
-    // Wedge click selects person, pill button click & dblclick re-root
+    // Wedge click selects person, dblclick & pill button click re-root
     const fatherWedge = document.querySelector<SVGPathElement>('.aom-wedge[data-person-id="I2"]')!;
     fatherWedge.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(ctx.selectPerson).toHaveBeenCalledWith('I2');
@@ -419,19 +441,38 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     expect(ctx.setRootPerson).toHaveBeenCalledWith('I2');
     await Promise.resolve();
 
-    // Re-root back to I1 via dblclick
-    const rootWedge = document.querySelector<SVGPathElement>('.aom-wedge[data-person-id="I1"]')!;
-    if (rootWedge) {
-      rootWedge.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-    }
+    // Re-root back to I1, then trigger dblclick on father wedge to re-root again
+    await ctrl.setRoot('I1');
+    const fatherWedge2 = document.querySelector<SVGPathElement>('.aom-wedge[data-person-id="I2"]')!;
+    fatherWedge2.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(ctx.setRootPerson).toHaveBeenLastCalledWith('I2');
+    await Promise.resolve();
     await ctrl.setRoot('I1');
 
-    // Non-generation settings change redraws without re-fetching; generations change re-fetches
+    // Cosmetic settings change preserves user zoom; geometry change re-fits; generations change re-fetches
+    const svgEl = document.getElementById('aom-svg') as unknown as SVGSVGElement;
+    const zoomInBtn = document.querySelector<HTMLButtonElement>('.oaks-toolbar button:last-child')!;
+    zoomInBtn.click();
+    const zoomedTransform = svgEl.style.transform;
     const callsBeforeSettings = (ctx.getAncestors as ReturnType<typeof vi.fn>).mock.calls.length;
+    await ctrl.updateSettings({ colorScheme: 'generation' });
+    expect(ctx.getAncestors).toHaveBeenCalledTimes(callsBeforeSettings);
+    expect(svgEl.style.transform).toBe(zoomedTransform);
+
+    // Geometry-affecting setting change re-fits viewport without re-fetching
     await ctrl.updateSettings({ colorScheme: 'generation', angle: '270' });
     expect(ctx.getAncestors).toHaveBeenCalledTimes(callsBeforeSettings);
+    expect(svgEl.style.transform).not.toBe(zoomedTransform);
+
+    // Generations change re-fetches; resetting to `{}` restores default generations (6)
     await ctrl.updateSettings({ generations: 4 });
     expect(ctx.getAncestors).toHaveBeenCalledTimes(callsBeforeSettings + 1);
+    await ctrl.updateSettings({});
+    expect(ctx.getAncestors).toHaveBeenCalledTimes(callsBeforeSettings + 2);
+    expect(ctx.getAncestors).toHaveBeenLastCalledWith(
+      expect.objectContaining({ generations: 5 }),
+      expect.anything(),
+    );
 
     // setTheme('dark') updates document theme attribute and redraws
     ctrl.setTheme('dark');
@@ -444,6 +485,86 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     );
     await ctrl.setRoot('I2');
     expect(emptyEl.hidden).toBe(true);
+
+    ctrl.destroy();
+  });
+
+  it('validates unsupported export format up front, clears partial notice on not-found, and deduplicates/cancels concurrent loads', async () => {
+    const tree = buildArbreHierarchy(createFixtureData(), 'I1', {
+      maxGenerations: 3,
+      showMissing: false,
+      yearsOnly: true,
+      placesMode: 'none',
+    })!;
+
+    // Unsupported export format throws before creating any off-screen host wrapper
+    const childrenBefore = document.body.children.length;
+    await expect(
+      exportFanChart({
+        hierarchy: tree,
+        rootPersonId: 'I1',
+        settings: parseSettings(undefined),
+        theme: 'light',
+        messages: getMessages('en'),
+        format: 'pdf' as never,
+      }),
+    ).rejects.toThrow('Unsupported export format');
+    expect(document.body.children.length).toBe(childrenBefore);
+
+    // Partial notice is cleared when a subsequent load lands on not-found
+    const init = createInitPayload({ rootPersonId: 'I1' });
+    let resolveFirst!: (val: unknown) => void;
+    const firstPromise = new Promise((r) => {
+      resolveFirst = r;
+    });
+    const getAncestors = vi
+      .fn()
+      .mockReturnValueOnce(firstPromise)
+      .mockResolvedValueOnce({
+        format: 'simple',
+        data: createFixtureData(),
+        complete: false,
+        scope: { truncated: true },
+      })
+      .mockResolvedValueOnce({
+        format: 'simple',
+        data: { individuals: [], families: [] },
+        complete: false,
+        scope: { truncated: true },
+      });
+
+    const ctx = createMockContext(init, { getAncestors });
+    const ctrl = new ArbreFanController(init, ctx);
+
+    // Start mount (in-flight for I1)
+    const mountPromise = ctrl.mount();
+    // Duplicate setRoot('I1') while still loading must NOT trigger a second fetch
+    await ctrl.setRoot('I1');
+    expect(getAncestors).toHaveBeenCalledTimes(1);
+
+    // Switching root to I2 while I1 is still in-flight cancels I1 and renders I2
+    await ctrl.setRoot('I2');
+    expect(getAncestors).toHaveBeenCalledTimes(2);
+    expect(
+      document.querySelector('.aom-wedge[data-person-id="I2"]')?.getAttribute('data-sosa'),
+    ).toBe('1');
+    expect(document.querySelector<HTMLElement>('.oaks-notice')?.hidden).toBe(false);
+
+    // Resolving the stale I1 request must NOT overwrite I2
+    resolveFirst({
+      format: 'simple',
+      data: createFixtureData(),
+      complete: true,
+    });
+    await mountPromise;
+    expect(
+      document.querySelector('.aom-wedge[data-person-id="I2"]')?.getAttribute('data-sosa'),
+    ).toBe('1');
+
+    // Transitioning to not-found clears the partial-dataset notice
+    await ctrl.setRoot('MISSING');
+    expect(document.querySelector<HTMLElement>('.oaks-empty')?.hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>('.oaks-notice')?.hidden).toBe(true);
 
     ctrl.destroy();
   });

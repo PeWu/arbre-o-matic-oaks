@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.7] - 2026-12-20
+
+- Migrate pan/zoom viewport to `createSvgViewport` from `@oaksjs/plugin@^0.1.6` and drop `d3-zoom`
+- Guard auto-mount via `autoMountPlugin` and prefix `<textPath>` IDs per render so detached exports never collide with live SVG IDs
+- Preserve user zoom on cosmetic setting changes, ignore pan-drag click releases, clear stale notices on `not-found`, and fix `setRoot` deduplication while loading
+- Validate export format up front, derive export filenames from the active hierarchy, add `--bundle dist/plugin.js` to `validate`, and expand unit tests
+
 ## [0.1.6] - 2026-12-20
 
 - Fix false-positive partial-dataset banner on eager local GEDCOM sources via `isPartialSubgraph` from `@oaksjs/plugin@^0.1.5`

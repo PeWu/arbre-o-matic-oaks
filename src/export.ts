@@ -63,6 +63,10 @@ function isLightBackground(color: string): boolean {
 export async function exportFanChart(params: FanExportParams): Promise<ExportResult> {
   const { hierarchy, rootPersonId, settings, theme, locale, messages, format, options } = params;
 
+  if (format !== 'svg' && format !== 'png' && format !== 'print-html') {
+    throw new Error(`Unsupported export format: ${String(format)}`);
+  }
+
   // Mount inside an off-screen wrapper so text auto-fitting can measure glyphs without
   // leaking positioning styles onto the exported <svg> element itself.
   const hostEl = document.createElement('div');

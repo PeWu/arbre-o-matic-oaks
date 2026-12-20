@@ -39,6 +39,7 @@ export interface FanRenderConfig {
 
 const SELECTION_RING_STROKE_WIDTH = '0.042px';
 const SVG_NS = 'http://www.w3.org/2000/svg';
+let renderSeq = 0;
 
 /**
  * Updates the active selection highlight in place without rebuilding the SVG or re-running
@@ -67,7 +68,7 @@ export function updateFanSelection(
     }
   }
 
-  const overlay = svgElement.querySelector<SVGGElement>('#selection-overlay');
+  const overlay = svgElement.querySelector<SVGGElement>('.aom-selection-overlay');
   if (!overlay) return;
   overlay.replaceChildren();
 
@@ -302,7 +303,7 @@ export function renderArbreFan(
 
   // Individual wedges
   g.append('g')
-    .attr('id', 'individual-boxes')
+    .attr('class', 'aom-individual-boxes')
     .selectAll('path')
     .data(descendants)
     .enter()
@@ -321,7 +322,7 @@ export function renderArbreFan(
     .attr('stroke', strokeColor)
     .attr('stroke-width', `${strokeWidth}px`)
     .on('click', (event, d) => {
-      if (!d.data.id) return;
+      if (event.defaultPrevented || !d.data.id) return;
       event.stopPropagation();
       callbacks.onSelectPerson?.(d.data);
     })
@@ -346,7 +347,7 @@ export function renderArbreFan(
   // Marriage rings
   if (showMarriages) {
     g.append('g')
-      .attr('id', 'marriage-boxes')
+      .attr('class', 'aom-marriage-boxes')
       .selectAll('path')
       .data(descendants.filter((d) => Boolean(d.children?.length)))
       .enter()
@@ -358,8 +359,9 @@ export function renderArbreFan(
       .attr('stroke-width', `${strokeWidth}px`);
   }
 
-  // Path helpers for curved and radial text
-  const pathId = (sosa: number, line: number | 'm') => `aom_s${sosa}_l${line}`;
+  // Path helpers for curved and radial text (unique per render to avoid DOM ID collisions on export)
+  const uid = ++renderSeq;
+  const pathId = (sosa: number, line: number | 'm') => `aom_${uid}_s${sosa}_l${line}`;
   const lineGen = d3Line<[number, number]>();
   const simpleLine = (x0: number, y0: number, x1: number, y1: number) =>
     lineGen([
@@ -516,7 +518,7 @@ export function renderArbreFan(
     return `∞ ${dateStr}${placeStr ? ` ${placeStr}` : ''}`.trim();
   };
 
-  const textsGroup = g.append('g').attr('id', 'texts').attr('pointer-events', 'none');
+  const textsGroup = g.append('g').attr('class', 'aom-texts').attr('pointer-events', 'none');
 
   const generateTexts = (
     filter: (d: PolarHierarchyNode) => boolean,
@@ -630,7 +632,7 @@ export function renderArbreFan(
     );
   }
 
-  g.append('g').attr('id', 'selection-overlay').attr('pointer-events', 'none');
+  g.append('g').attr('class', 'aom-selection-overlay').attr('pointer-events', 'none');
   updateFanSelection(svgElement, config.selectedPersonId);
 
   autoFitTextPaths(svgElement);

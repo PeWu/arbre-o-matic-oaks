@@ -8,7 +8,6 @@
 /// <reference types="@oaksjs/plugin/assets" />
 
 import {
-  createPlugin,
   type ExportFormat,
   type ExportOptions,
   type ExportResult,
@@ -21,6 +20,7 @@ import {
 } from '@oaksjs/plugin';
 import {
   applyOaksTheme,
+  autoMountPlugin,
   createRenderController,
   injectStyle,
   isCancelledError,
@@ -69,13 +69,13 @@ export class ArbreFanController {
   async mount(): Promise<void> {
     applyOaksTheme(this.theme);
     this.styleEl = injectStyle(stylesCss, 'arbre-o-matic-styles');
-    this.viewport = new ArbreViewport(this.messages);
+    this.viewport = new ArbreViewport(this.messages, this.theme);
     await this.loadData();
   }
 
   /** Changes the root ancestor and reloads ancestor data (skipping duplicate fetches). */
   async setRoot(personId: string | null): Promise<void> {
-    if (personId === this.currentRootId && this.lastHierarchy) {
+    if (personId === this.currentRootId && (this.lastHierarchy || this.viewState === 'loading')) {
       return;
     }
     this.currentRootId = personId;
@@ -92,22 +92,30 @@ export class ArbreFanController {
     }
   }
 
-  /** Applies updated plugin settings, re-fetching only when generation depth changes. */
+  /** Applies updated plugin settings, re-fetching only when generation depth changes and preserving zoom on cosmetic changes. */
   async updateSettings(raw: SettingsValues): Promise<void> {
-    const prevGen = this.settings.maxGenerations;
+    const prev = this.settings;
     this.settings = parseSettings(raw);
-    this.viewport.resetZoomFlag();
-    if (this.settings.maxGenerations !== prevGen) {
+    const geometryChanged =
+      this.settings.maxGenerations !== prev.maxGenerations ||
+      this.settings.angleDeg !== prev.angleDeg ||
+      this.settings.showMarriages !== prev.showMarriages ||
+      this.settings.chronologyMode !== prev.chronologyMode ||
+      this.settings.showMissing !== prev.showMissing;
+    if (geometryChanged) {
+      this.viewport.resetZoomFlag();
+    }
+    if (this.settings.maxGenerations !== prev.maxGenerations) {
       await this.loadData();
     } else if (this.lastData && this.currentRootId) {
-      this.rebuildFromData(true);
+      this.rebuildFromData(geometryChanged);
     }
   }
 
   /** Switches light/dark theme styling and redraws the current chart. */
   setTheme(theme: ThemeMode): void {
     this.theme = theme === 'dark' ? 'dark' : 'light';
-    applyOaksTheme(this.theme);
+    this.viewport.setTheme(this.theme);
     if (this.lastHierarchy) {
       this.redrawSvg(false);
     }
@@ -132,7 +140,7 @@ export class ArbreFanController {
       this.redrawSvg(false);
     }
 
-    if (this.isPartialDataset && !this.viewport.isNoticeDismissed()) {
+    if (this.isPartialDataset) {
       this.viewport.showNotice(this.messages.partialNotice);
     }
   }
@@ -144,7 +152,7 @@ export class ArbreFanController {
     }
     return exportFanChart({
       hierarchy: this.lastHierarchy,
-      rootPersonId: this.currentRootId,
+      rootPersonId: this.lastHierarchy.id ?? this.currentRootId,
       settings: this.settings,
       theme: this.theme,
       locale: this.locale,
@@ -221,7 +229,9 @@ export class ArbreFanController {
     if (!tree) {
       this.lastData = null;
       this.lastHierarchy = null;
+      this.isPartialDataset = false;
       this.viewState = 'not-found';
+      this.viewport.hideNotice();
       this.viewport.showEmpty(this.messages.emptyNotFound);
       return;
     }
@@ -331,4 +341,4 @@ export function createArbrePluginCallbacks(): OaksPluginCallbacks<'simple'> {
   };
 }
 
-createPlugin<'simple'>(createArbrePluginCallbacks());
+autoMountPlugin<'simple'>(createArbrePluginCallbacks);
