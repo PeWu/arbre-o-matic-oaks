@@ -1,27 +1,37 @@
 /**
- * DOM shell, D3 pan/zoom viewport, resize handling, and selection pill for the fan chart.
+ * DOM shell, D3 pan/zoom viewport, resize handling, notice banner, and selection pill
+ * for the Arbre-o-matic fan chart.
  */
 
+import {
+  createCanvasToolbar,
+  createEmptyState,
+  createNoticeBanner,
+  createSelectionPill,
+  type CanvasToolbarHandle,
+  type EmptyStateHandle,
+  type NoticeBannerHandle,
+  type SelectionPillHandle,
+} from '@oaksjs/plugin/helpers';
 import { select } from 'd3-selection';
 import { zoom as d3Zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
-import { findArbreNodeById, type ArbreNode } from './adapter.js';
+import { findArbreNodeById, formatArbrePersonName, type ArbreNode } from './adapter.js';
 import type { ArbreMessages } from './i18n.js';
 
-/** Manages the fan chart canvas container, pan/zoom controls, empty state, and selection pill. */
+/** Manages the fan chart canvas container, pan/zoom controls, empty state, notice banner, and selection pill. */
 export class ArbreViewport {
   readonly svgEl: SVGSVGElement;
 
   private readonly rootEl: HTMLElement;
   private readonly viewportEl: HTMLDivElement;
   private readonly stageEl: HTMLDivElement;
-  private readonly emptyEl: HTMLDivElement;
-  private readonly pillEl: HTMLDivElement;
-  private readonly outBtn: HTMLButtonElement;
-  private readonly fitBtn: HTMLButtonElement;
-  private readonly inBtn: HTMLButtonElement;
+  private readonly emptyState: EmptyStateHandle;
+  private readonly selectionPill: SelectionPillHandle;
+  private readonly noticeBanner: NoticeBannerHandle;
+  private readonly toolbar: CanvasToolbarHandle;
 
   private readonly zoomBehavior: ZoomBehavior<HTMLDivElement, unknown>;
-  private readonly resizeObserver: ResizeObserver;
+  private readonly resizeObserver: ResizeObserver | null;
 
   private messages: ArbreMessages;
   private svgSize = { width: 1000, height: 600 };
@@ -32,7 +42,6 @@ export class ArbreViewport {
   constructor(messages: ArbreMessages) {
     this.messages = messages;
 
-    const mountEl = document.getElementById('app') ?? document.body;
     this.rootEl = document.createElement('section');
     this.rootEl.className = 'aom-root';
     this.rootEl.setAttribute('aria-label', messages.title);
@@ -48,42 +57,37 @@ export class ArbreViewport {
     this.stageEl.append(this.svgEl);
     this.viewportEl.append(this.stageEl);
 
-    this.emptyEl = document.createElement('div');
-    this.emptyEl.className = 'aom-empty';
-    this.emptyEl.hidden = true;
-
-    this.pillEl = document.createElement('div');
-    this.pillEl.className = 'aom-selection-pill';
-    this.pillEl.hidden = true;
-
-    const toolbar = document.createElement('div');
-    toolbar.className = 'aom-toolbar';
-
-    this.outBtn = document.createElement('button');
-    this.outBtn.type = 'button';
-    this.outBtn.className = 'aom-toolbar-btn';
-    this.outBtn.textContent = '−';
-    this.outBtn.addEventListener('click', () => this.stepZoom(0.82));
-
-    this.fitBtn = document.createElement('button');
-    this.fitBtn.type = 'button';
-    this.fitBtn.className = 'aom-toolbar-btn';
-    this.fitBtn.textContent = '⤢';
-    this.fitBtn.addEventListener('click', () => {
-      this.hasUserZoomed = false;
-      this.fitToViewport();
+    this.emptyState = createEmptyState();
+    this.selectionPill = createSelectionPill();
+    this.noticeBanner = createNoticeBanner();
+    this.toolbar = createCanvasToolbar({
+      labels: {
+        zoomOut: messages.zoomOut,
+        zoomFit: messages.zoomFit,
+        zoomIn: messages.zoomIn,
+      },
+      onZoomOut: () => this.stepZoom(0.82),
+      onFit: () => {
+        this.hasUserZoomed = false;
+        this.fitToViewport();
+      },
+      onZoomIn: () => this.stepZoom(1.22),
     });
 
-    this.inBtn = document.createElement('button');
-    this.inBtn.type = 'button';
-    this.inBtn.className = 'aom-toolbar-btn';
-    this.inBtn.textContent = '+';
-    this.inBtn.addEventListener('click', () => this.stepZoom(1.22));
+    this.rootEl.append(
+      this.viewportEl,
+      this.emptyState.element,
+      this.noticeBanner.element,
+      this.selectionPill.element,
+      this.toolbar.element,
+    );
 
-    this.applyControlLabels();
-    toolbar.append(this.outBtn, this.fitBtn, this.inBtn);
-    this.rootEl.append(this.viewportEl, this.emptyEl, this.pillEl, toolbar);
-    mountEl.replaceChildren(this.rootEl);
+    const mountEl = document.getElementById('app');
+    if (mountEl) {
+      mountEl.replaceChildren(this.rootEl);
+    } else {
+      document.body.append(this.rootEl);
+    }
 
     this.zoomBehavior = d3Zoom<HTMLDivElement, unknown>()
       .scaleExtent([0.2, 6])
@@ -97,18 +101,27 @@ export class ArbreViewport {
 
     select(this.viewportEl).call(this.zoomBehavior).on('dblclick.zoom', null);
 
-    this.resizeObserver = new ResizeObserver(() => {
-      if (!this.hasUserZoomed && this.hasChart) {
-        this.fitToViewport();
-      }
-    });
-    this.resizeObserver.observe(this.viewportEl);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        if (!this.hasUserZoomed && this.hasChart) {
+          this.fitToViewport();
+        }
+      });
+      this.resizeObserver.observe(this.viewportEl);
+    } else {
+      this.resizeObserver = null;
+    }
   }
 
   /** Updates localized labels on the root landmark and zoom toolbar buttons. */
   setMessages(messages: ArbreMessages): void {
     this.messages = messages;
-    this.applyControlLabels();
+    this.rootEl.setAttribute('aria-label', messages.title);
+    this.toolbar.setLabels({
+      zoomOut: messages.zoomOut,
+      zoomFit: messages.zoomFit,
+      zoomIn: messages.zoomIn,
+    });
   }
 
   /** Resets the user-zoomed flag so the next chart render auto-fits the viewport. */
@@ -120,7 +133,7 @@ export class ArbreViewport {
   setChartSize(size: { width: number; height: number }, shouldFit: boolean): void {
     this.svgSize = size;
     this.hasChart = true;
-    this.emptyEl.hidden = true;
+    this.emptyState.hide();
     if (shouldFit || !this.hasUserZoomed) {
       this.fitToViewport();
     }
@@ -130,67 +143,71 @@ export class ArbreViewport {
   showEmpty(msg: string): void {
     this.hasChart = false;
     this.svgEl.replaceChildren();
-    this.pillEl.hidden = true;
-    this.emptyEl.textContent = msg;
-    this.emptyEl.hidden = false;
+    this.selectionPill.update(null);
+    this.emptyState.show(msg);
   }
 
-  /** Updates the bottom-left selection pill with the selected ancestor's name, Sosa #, and re-root action. */
+  /** Displays the dismissible top-left partial/lazy dataset notice banner. */
+  showNotice(msg: string): void {
+    this.noticeBanner.show(msg, this.messages.dismissNotice);
+  }
+
+  /** Hides the top-left notice banner. */
+  hideNotice(): void {
+    this.noticeBanner.hide();
+  }
+
+  /** Returns true if the user has dismissed the notice banner. */
+  isNoticeDismissed(): boolean {
+    return this.noticeBanner.isDismissed();
+  }
+
+  /** Updates the bottom-left selection pill with the selected person's name, Sosa #, and re-root action. */
   updateSelectionPill(
     hierarchy: ArbreNode | null,
     selectedPersonId: string | null,
     currentRootId: string | null,
     onSetRoot: (personId: string) => void,
+    outOfTreeLabel?: string,
   ): void {
     if (!selectedPersonId || !hierarchy) {
-      this.pillEl.hidden = true;
+      this.selectionPill.update(null);
       return;
     }
+
     const node = findArbreNodeById(hierarchy, selectedPersonId);
-    if (!node || !node.id) {
-      this.pillEl.hidden = true;
+    if (node && node.id) {
+      const personId = node.id;
+      this.selectionPill.update({
+        label: formatArbrePersonName(node, this.messages.unnamed),
+        meta: this.messages.sosaLabel(node.sosa),
+        ...(personId !== currentRootId
+          ? {
+              actionLabel: this.messages.setAsRoot,
+              onAction: () => onSetRoot(personId),
+            }
+          : {}),
+      });
       return;
     }
 
-    const personId = node.id;
-    this.pillEl.replaceChildren();
-
-    const text = document.createElement('span');
-    text.className = 'aom-pill-text';
-    text.textContent = `${node.name} ${node.surname}`.trim() || personId;
-
-    const sosa = document.createElement('span');
-    sosa.className = 'aom-pill-sosa';
-    sosa.textContent = this.messages.sosaLabel(node.sosa);
-
-    this.pillEl.append(text, sosa);
-
-    if (personId !== currentRootId) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'aom-pill-btn';
-      btn.textContent = this.messages.setAsRoot;
-      btn.addEventListener('click', () => onSetRoot(personId));
-      this.pillEl.append(btn);
+    if (selectedPersonId !== currentRootId) {
+      this.selectionPill.update({
+        label: outOfTreeLabel || this.messages.selectedPersonFallback,
+        actionLabel: this.messages.setAsRoot,
+        onAction: () => onSetRoot(selectedPersonId),
+      });
+      return;
     }
 
-    this.pillEl.hidden = false;
+    this.selectionPill.update(null);
   }
 
-  /** Disconnects observers when the plugin instance is torn down. */
+  /** Disconnects observers, detaches D3 zoom listeners, and removes DOM nodes on teardown. */
   destroy(): void {
-    this.resizeObserver.disconnect();
-  }
-
-  /** Applies current localized labels/tooltips to static viewport chrome. */
-  private applyControlLabels(): void {
-    this.rootEl.setAttribute('aria-label', this.messages.title);
-    this.outBtn.title = this.messages.zoomOut;
-    this.outBtn.setAttribute('aria-label', this.messages.zoomOut);
-    this.fitBtn.title = this.messages.zoomFit;
-    this.fitBtn.setAttribute('aria-label', this.messages.zoomFit);
-    this.inBtn.title = this.messages.zoomIn;
-    this.inBtn.setAttribute('aria-label', this.messages.zoomIn);
+    this.resizeObserver?.disconnect();
+    select(this.viewportEl).on('.zoom', null);
+    this.rootEl.remove();
   }
 
   /** Multiplies the current zoom scale by `factor`. */
@@ -203,7 +220,7 @@ export class ArbreViewport {
   private fitToViewport(): void {
     const vw = this.viewportEl.clientWidth;
     const vh = this.viewportEl.clientHeight;
-    if (!(vw > 0) || !(vh > 0) || !(this.svgSize.width > 0) || !(this.svgSize.height > 0)) {
+    if (vw <= 32 || vh <= 32 || !(this.svgSize.width > 0) || !(this.svgSize.height > 0)) {
       return;
     }
     const pad = 16;

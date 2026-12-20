@@ -4,7 +4,7 @@
 
 import type { ExportFormat, ExportOptions, ExportResult, ThemeMode } from '@oaksjs/plugin';
 import { escapeHtml, serializeSvg, svgToPngArrayBuffer } from '@oaksjs/plugin/helpers';
-import type { ArbreNode } from './adapter.js';
+import { formatArbrePersonName, type ArbreNode } from './adapter.js';
 import { renderArbreFan } from './fan-renderer.js';
 import type { ArbreMessages } from './i18n.js';
 import type { PluginSettings } from './settings.js';
@@ -39,15 +39,28 @@ export async function exportFanChart(params: FanExportParams): Promise<ExportRes
   document.body.append(hostEl);
 
   try {
-    const rootLabel = `${hierarchy.name} ${hierarchy.surname}`.trim();
+    const renderTheme: ThemeMode = format === 'print-html' ? 'light' : theme;
+    const rootLabel = formatArbrePersonName(hierarchy, messages.unnamed);
     const title =
       typeof options?.title === 'string' && options.title.trim() ? options.title.trim() : rootLabel;
+    const explicitBg =
+      format === 'svg'
+        ? typeof options?.backgroundColor === 'string'
+          ? options.backgroundColor
+          : renderTheme === 'dark'
+            ? '#0f172a'
+            : '#ffffff'
+        : undefined;
+
     renderArbreFan(exportSvg, hierarchy, {
       ...settings,
-      theme,
+      theme: renderTheme,
       selectedPersonId: null,
       dimensions: 1200,
       title,
+      backgroundColor: explicitBg,
+      unknownLabel: messages.unnamed,
+      sosaLabel: messages.sosaLabel,
     });
 
     const safeBase = (rootPersonId || 'arbre-o-matic').replace(/[^a-zA-Z0-9_-]+/g, '_');
@@ -66,7 +79,7 @@ export async function exportFanChart(params: FanExportParams): Promise<ExportRes
       const backgroundColor =
         typeof options?.backgroundColor === 'string'
           ? options.backgroundColor
-          : theme === 'dark'
+          : renderTheme === 'dark'
             ? '#0f172a'
             : '#ffffff';
       const data = await svgToPngArrayBuffer(exportSvg, {

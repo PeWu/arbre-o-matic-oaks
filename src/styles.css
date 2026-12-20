@@ -1,33 +1,5 @@
 /* Arbre-o-matic Fan Chart — OAKS v1 Plugin Styles */
 
-:root {
-  color-scheme: light;
-  --aom-bg: var(--oaks-canvas, #f8fafc);
-  --aom-surface: var(--oaks-surface, rgba(255, 255, 255, 0.94));
-  --aom-surface-hover: var(--oaks-surface-hover, #f1f5f9);
-  --aom-text: var(--oaks-text, #0f172a);
-  --aom-muted: var(--oaks-text-muted, #64748b);
-  --aom-border: var(--oaks-border-strong, #cbd5e1);
-  --aom-accent: var(--oaks-accent, #2563eb);
-  --aom-accent-soft: var(--oaks-accent-soft, rgba(37, 99, 235, 0.14));
-  --aom-accent-text: var(--oaks-accent-text, #1d4ed8);
-  --aom-shadow: var(--oaks-shadow, 0 2px 12px rgba(15, 23, 42, 0.1));
-}
-
-[data-theme='dark'] {
-  color-scheme: dark;
-  --aom-bg: var(--oaks-canvas, #0f172a);
-  --aom-surface: var(--oaks-surface, rgba(30, 41, 59, 0.94));
-  --aom-surface-hover: var(--oaks-surface-hover, #334155);
-  --aom-text: var(--oaks-text, #f1f5f9);
-  --aom-muted: var(--oaks-text-muted, #94a3b8);
-  --aom-border: var(--oaks-border-strong, #475569);
-  --aom-accent: var(--oaks-accent, #60a5fa);
-  --aom-accent-soft: var(--oaks-accent-soft, rgba(96, 165, 250, 0.2));
-  --aom-accent-text: var(--oaks-accent-text, #93c5fd);
-  --aom-shadow: var(--oaks-shadow, 0 2px 14px rgba(0, 0, 0, 0.45));
-}
-
 [hidden] {
   display: none !important;
 }
@@ -40,8 +12,8 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--aom-bg);
-  color: var(--aom-text);
+  background: var(--oaks-canvas, #f8fafc);
+  color: var(--oaks-text, #0f172a);
   font-family:
     system-ui,
     -apple-system,
@@ -57,7 +29,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--aom-bg);
+  background: var(--oaks-canvas, #f8fafc);
 }
 
 .aom-viewport {
@@ -89,106 +61,25 @@ body,
   filter: brightness(0.94);
 }
 
-.aom-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  text-align: center;
-  font-size: 14px;
-  color: var(--aom-muted);
+.aom-wedge.is-known:focus-visible {
+  outline: 2px solid var(--oaks-accent, #2563eb);
+  outline-offset: -1px;
+}
+
+.aom-selection-ring {
+  stroke: var(--oaks-accent, #2563eb);
+  fill: none;
   pointer-events: none;
 }
 
-/* Selection Pill */
-.aom-selection-pill {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: min(360px, calc(100% - 160px));
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--aom-surface);
-  border: 1px solid var(--aom-border);
-  box-shadow: var(--aom-shadow);
-  z-index: 10;
+[data-theme='dark'] .oaks-pill-btn:hover {
+  color: #0f172a;
 }
 
-.aom-pill-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.aom-pill-sosa {
-  flex: 0 0 auto;
-  font-size: 11px;
-  color: var(--aom-muted);
-}
-
-.aom-pill-btn {
-  flex: 0 0 auto;
-  padding: 4px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--aom-accent);
-  background: var(--aom-accent-soft);
-  color: var(--aom-accent-text);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.aom-pill-btn:hover {
-  background: var(--aom-accent);
-  color: #ffffff;
-}
-
-.aom-pill-btn:focus-visible,
-.aom-toolbar-btn:focus-visible {
-  outline: 2px solid var(--aom-accent);
-  outline-offset: 1px;
-}
-
-/* Floating Zoom Toolbar */
-.aom-toolbar {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 8px;
-  background: var(--aom-surface);
-  border: 1px solid var(--aom-border);
-  box-shadow: var(--aom-shadow);
-  z-index: 10;
-}
-
-.aom-toolbar-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 26px;
-  padding: 0 7px;
-  border: none;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--aom-text);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.aom-toolbar-btn:hover {
-  background: var(--aom-surface-hover);
+@media (max-width: 420px) {
+  .oaks-selection-pill {
+    bottom: 60px;
+    max-width: calc(100% - 28px);
+    overflow: hidden;
+  }
 }

@@ -18,21 +18,29 @@ import {
   type SimpleData,
   type ThemeMode,
 } from '@oaksjs/plugin';
-import { createRenderController, injectStyle, isCancelledError } from '@oaksjs/plugin/helpers';
+import {
+  applyOaksTheme,
+  createRenderController,
+  injectStyle,
+  isCancelledError,
+} from '@oaksjs/plugin/helpers';
 import { buildArbreHierarchy, type ArbreNode } from './adapter.js';
 import { exportFanChart } from './export.js';
-import { renderArbreFan } from './fan-renderer.js';
+import { renderArbreFan, updateFanSelection } from './fan-renderer.js';
 import { getMessages, type ArbreMessages } from './i18n.js';
 import { buildSettingsSchema, parseSettings, type PluginSettings } from './settings.js';
 import stylesCss from './styles.css';
 import { ArbreViewport } from './viewport.js';
 
+type ViewState = 'idle' | 'loading' | 'ready' | 'no-root' | 'not-found' | 'error';
+
 /** Coordinates OAKS lifecycle events, ancestor queries, rendering, and exports for the fan chart. */
-class ArbreFanController {
+export class ArbreFanController {
   private readonly ctx: OaksPluginContext<'simple'>;
   private readonly renderCtrl = createRenderController();
 
   private viewport!: ArbreViewport;
+  private styleEl: HTMLStyleElement | null = null;
   private settings: PluginSettings;
   private theme: ThemeMode;
   private locale: string;
@@ -41,6 +49,8 @@ class ArbreFanController {
   private selectedPersonId: string | null;
   private lastData: SimpleData | null = null;
   private lastHierarchy: ArbreNode | null = null;
+  private viewState: ViewState = 'idle';
+  private isPartialDataset = false;
   private destroyed = false;
 
   constructor(init: InitPayload, ctx: OaksPluginContext<'simple'>) {
@@ -55,25 +65,28 @@ class ArbreFanController {
 
   /** Injects styles, builds the viewport shell, and loads the initial ancestor chart. */
   async mount(): Promise<void> {
-    injectStyle(stylesCss, 'arbre-o-matic-styles');
-    document.documentElement.dataset.theme = this.theme;
-    document.documentElement.style.colorScheme = this.theme;
+    applyOaksTheme(this.theme);
+    this.styleEl = injectStyle(stylesCss, 'arbre-o-matic-styles');
     this.viewport = new ArbreViewport(this.messages);
     await this.loadData();
   }
 
-  /** Changes the root ancestor and reloads ancestor data. */
+  /** Changes the root ancestor and reloads ancestor data (skipping duplicate fetches). */
   async setRoot(personId: string | null): Promise<void> {
+    if (personId === this.currentRootId && this.lastData) {
+      return;
+    }
     this.currentRootId = personId;
     this.viewport.resetZoomFlag();
     await this.loadData();
   }
 
-  /** Updates the highlighted selection and selection pill without reloading data. */
+  /** Updates the highlighted selection and selection pill in place without rebuilding the SVG. */
   setSelected(personId: string | null): void {
     this.selectedPersonId = personId;
     if (this.lastHierarchy) {
-      this.redrawSvg(false);
+      updateFanSelection(this.viewport.svgEl, this.selectedPersonId);
+      this.refreshSelectionPill();
     }
   }
 
@@ -92,23 +105,33 @@ class ArbreFanController {
   /** Switches light/dark theme styling and redraws the current chart. */
   setTheme(theme: ThemeMode): void {
     this.theme = theme === 'dark' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = this.theme;
-    document.documentElement.style.colorScheme = this.theme;
+    applyOaksTheme(this.theme);
     if (this.lastHierarchy) {
       this.redrawSvg(false);
     }
   }
 
-  /** Updates UI strings and re-emits the localized settings schema. */
+  /** Updates UI strings, active empty/error/notice states, and re-emits the localized settings schema. */
   setLocale(locale: string): void {
     this.locale = locale;
     this.messages = getMessages(locale);
     this.viewport.setMessages(this.messages);
     this.ctx.setSettingsSchema(buildSettingsSchema(locale));
-    if (!this.currentRootId) {
+
+    if (this.viewState === 'no-root') {
       this.viewport.showEmpty(this.messages.emptyNoRoot);
+    } else if (this.viewState === 'loading') {
+      this.viewport.showEmpty(this.messages.loading);
+    } else if (this.viewState === 'not-found') {
+      this.viewport.showEmpty(this.messages.emptyNotFound);
+    } else if (this.viewState === 'error') {
+      this.viewport.showEmpty(this.messages.loadError);
     } else if (this.lastHierarchy) {
       this.refreshSelectionPill();
+    }
+
+    if (this.isPartialDataset && !this.viewport.isNoticeDismissed()) {
+      this.viewport.showNotice(this.messages.partialNotice);
     }
   }
 
@@ -129,11 +152,13 @@ class ArbreFanController {
     });
   }
 
-  /** Cancels in-flight queries and releases DOM observers. */
+  /** Cancels in-flight queries, releases DOM observers/listeners, and removes injected styles. */
   destroy(): void {
     this.destroyed = true;
     this.renderCtrl.cancel();
     this.viewport?.destroy();
+    this.styleEl?.remove();
+    this.styleEl = null;
   }
 
   /** Queries ancestor data for `currentRootId` with stale-render cancellation. */
@@ -142,11 +167,15 @@ class ArbreFanController {
     if (!this.currentRootId) {
       this.lastData = null;
       this.lastHierarchy = null;
+      this.isPartialDataset = false;
+      this.viewState = 'no-root';
+      this.viewport.hideNotice();
       this.viewport.showEmpty(this.messages.emptyNoRoot);
       return;
     }
 
     if (!this.lastHierarchy) {
+      this.viewState = 'loading';
       this.viewport.showEmpty(this.messages.loading);
     }
 
@@ -160,12 +189,21 @@ class ArbreFanController {
       );
       if (!isCurrent() || this.destroyed) return;
       this.lastData = res.data;
+      this.isPartialDataset = res.complete === false || res.scope?.truncated === true;
+      if (this.isPartialDataset) {
+        this.viewport.showNotice(this.messages.partialNotice);
+      } else {
+        this.viewport.hideNotice();
+      }
       this.rebuildFromData(true);
     } catch (err) {
       if (isCancelledError(err) || !isCurrent() || this.destroyed) return;
       this.lastData = null;
       this.lastHierarchy = null;
-      this.viewport.showEmpty(this.messages.emptyNoRoot);
+      this.isPartialDataset = false;
+      this.viewState = 'error';
+      this.viewport.hideNotice();
+      this.viewport.showEmpty(this.messages.loadError);
     }
   }
 
@@ -180,10 +218,12 @@ class ArbreFanController {
     });
     if (!tree) {
       this.lastHierarchy = null;
-      this.viewport.showEmpty(this.messages.emptyNoRoot);
+      this.viewState = 'not-found';
+      this.viewport.showEmpty(this.messages.emptyNotFound);
       return;
     }
     this.lastHierarchy = tree;
+    this.viewState = 'ready';
     this.redrawSvg(shouldFit);
   }
 
@@ -198,13 +238,16 @@ class ArbreFanController {
         theme: this.theme,
         selectedPersonId: this.selectedPersonId,
         dimensions: 1000,
+        unknownLabel: this.messages.unnamed,
+        sosaLabel: this.messages.sosaLabel,
       },
       {
         onSelectPerson: (node) => {
           if (!node.id) return;
           this.selectedPersonId = node.id;
           this.ctx.selectPerson(node.id);
-          this.redrawSvg(false);
+          updateFanSelection(this.viewport.svgEl, this.selectedPersonId);
+          this.refreshSelectionPill();
         },
         onFocusPerson: (node) => {
           if (!node.id || node.id === this.currentRootId) return;
@@ -216,6 +259,16 @@ class ArbreFanController {
     this.refreshSelectionPill();
   }
 
+  /** Resolves a display name for an out-of-tree selection if present in `lastData`. */
+  private resolveOutOfTreeLabel(personId: string | null): string | undefined {
+    if (!personId || !this.lastData) return undefined;
+    const ind = this.lastData.individuals.find((p) => p.id === personId);
+    if (!ind) return undefined;
+    const full =
+      `${ind.name.given ?? ''} ${ind.name.surname ?? ''}`.trim() || (ind.name.full ?? '').trim();
+    return full || this.messages.unnamed;
+  }
+
   /** Syncs the selection pill with the current hierarchy and selection state. */
   private refreshSelectionPill(): void {
     this.viewport.updateSelectionPill(
@@ -223,6 +276,7 @@ class ArbreFanController {
       this.selectedPersonId,
       this.currentRootId,
       (personId) => this.focusPersonAsRoot(personId),
+      this.resolveOutOfTreeLabel(this.selectedPersonId),
     );
   }
 

@@ -268,6 +268,15 @@ export function buildArbreHierarchy(
   return buildRecursive(rootInd, null, 1, 0, new Set());
 }
 
+/** Formats a known `ArbreNode`'s display name, falling back to `fallback` (default `'N.N.'`) when unnamed. */
+export function formatArbrePersonName(
+  node: Pick<ArbreNode, 'name' | 'surname'>,
+  fallback = 'N.N.',
+): string {
+  const full = `${node.name} ${node.surname}`.trim();
+  return full || fallback;
+}
+
 /** Searches an `ArbreNode` tree depth-first for the first node matching `id`. */
 export function findArbreNodeById(node: ArbreNode | null, id: string): ArbreNode | null {
   if (!node) return null;

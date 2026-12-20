@@ -1,16 +1,41 @@
 /**
- * Unit tests for the Arbre-o-matic adapter, generation weights, color resolver, and settings parser.
+ * Unit tests for the Arbre-o-matic adapter, generation weights, all 11 color schemes,
+ * settings schema/parser, and i18n <-> manifest parity.
  */
 
 import { hierarchy } from 'd3-hierarchy';
 import { describe, expect, it } from 'vitest';
 import type { SimpleData } from '@oaksjs/plugin/types';
-import { buildArbreHierarchy, findArbreNodeById } from './adapter.js';
-import { createColorResolver } from './colors.js';
-import { parseSettings } from './settings.js';
+import manifest from '../manifest.json' with { type: 'json' };
+import { buildArbreHierarchy, findArbreNodeById, formatArbrePersonName } from './adapter.js';
+import { createColorResolver, type ColorSchemeId } from './colors.js';
+import { getMessages } from './i18n.js';
+import { buildSettingsSchema, parseSettings } from './settings.js';
 import { applyGenerationWeights } from './weights.js';
 
-/** Builds a small 3-generation `SimpleData` fixture for adapter and weight tests. */
+const ALL_SCHEMES: ColorSchemeId[] = [
+  'sex',
+  'generation',
+  'patronym',
+  'birthtown',
+  'birthregion',
+  'agedeath',
+  'agemarriage',
+  'birthdate',
+  'occupation',
+  'childrencount',
+  'none',
+];
+
+const GRADIENT_SCHEMES: ColorSchemeId[] = [
+  'generation',
+  'agedeath',
+  'agemarriage',
+  'birthdate',
+  'childrencount',
+];
+
+/** Builds a small 3-generation `SimpleData` fixture for adapter, weight, and color tests. */
 function createSampleSimpleData(): SimpleData {
   return {
     individuals: [
@@ -28,6 +53,7 @@ function createSampleSimpleData(): SimpleData {
         name: { given: 'Łukasz', surname: 'Kowalski', full: 'Łukasz Kowalski' },
         sex: 'M',
         birth: { date: { year: 1982, month: 5, day: 14 }, place: 'Kraków, Polska' },
+        death: { date: { year: 2024 } },
         occupations: ['Software Architect'],
         famc: ['F2'],
         fams: ['F1'],
@@ -47,6 +73,8 @@ function createSampleSimpleData(): SimpleData {
         name: { given: 'Piotr', surname: 'Kowalski', full: 'Piotr Kowalski' },
         sex: 'M',
         birth: { date: { year: 1954 }, place: 'Tarnów, Polska' },
+        death: { date: { year: 2020 } },
+        occupations: ['Engineer'],
         famc: [],
         fams: ['F2'],
         mediaIds: [],
@@ -64,12 +92,13 @@ function createSampleSimpleData(): SimpleData {
         id: 'F2',
         husb: 'I4',
         children: ['I2'],
+        marriage: { date: { year: 1980 } },
       },
     ],
   };
 }
 
-describe('Arbre-o-matic adapter, weights, colors & settings', () => {
+describe('Arbre-o-matic adapter, weights, colors, settings & i18n', () => {
   it('builds Sosa hierarchy with marriage rings, reduced places, and children counts', () => {
     const root = buildArbreHierarchy(createSampleSimpleData(), 'I1', {
       maxGenerations: 4,
@@ -112,27 +141,126 @@ describe('Arbre-o-matic adapter, weights, colors & settings', () => {
     expect(timeWeight).toBeGreaterThan(2);
   });
 
-  it('resolves dual, gradient, and textual color schemes with contrast text fills', () => {
-    const root = buildArbreHierarchy(createSampleSimpleData(), 'I1', {
-      maxGenerations: 4,
+  it('handles unnamed people with N.N. display fallback without polluting surname', () => {
+    const data: SimpleData = {
+      individuals: [
+        {
+          id: 'I1',
+          name: { full: '   ' },
+          sex: 'U',
+          famc: [],
+          fams: [],
+          mediaIds: [],
+        },
+      ],
+      families: [],
+    };
+    const root = buildArbreHierarchy(data, 'I1', {
+      maxGenerations: 3,
       showMissing: false,
       yearsOnly: true,
       placesMode: 'reduced',
     })!;
-    const h = hierarchy(root);
-
-    const sexColors = createColorResolver(h, 'sex', 'light');
-    expect(sexColors.getCellRgb(root)).toEqual([216, 240, 255]);
-    expect(sexColors.textFillFor(root, false)).toBe('#0f172a');
-
-    const darkSexColors = createColorResolver(h, 'sex', 'dark');
-    expect(darkSexColors.textFillFor(root, false)).toBe('#f8fafc');
-
-    const townColors = createColorResolver(h, 'birthtown', 'light');
-    expect(townColors.getCellRgb(root)).toHaveLength(3);
+    expect(root.name).toBe('');
+    expect(root.surname).toBe('');
+    expect(formatArbrePersonName(root)).toBe('N.N.');
+    expect(formatArbrePersonName({ name: 'Ada', surname: '' })).toBe('Ada');
   });
 
-  it('normalizes valid and out-of-range settings safely', () => {
+  it('guards against ancestor cycles and supports pedigree collapse safely', () => {
+    // Cycle: I1 -> parent I2 -> parent I1
+    const cyclicData: SimpleData = {
+      individuals: [
+        { id: 'I1', name: { full: 'Alice' }, sex: 'F', famc: ['F1'], fams: ['F2'], mediaIds: [] },
+        { id: 'I2', name: { full: 'Bob' }, sex: 'M', famc: ['F2'], fams: ['F1'], mediaIds: [] },
+      ],
+      families: [
+        { id: 'F1', husb: 'I2', children: ['I1'] },
+        { id: 'F2', wife: 'I1', children: ['I2'] },
+      ],
+    };
+    const cyclicRoot = buildArbreHierarchy(cyclicData, 'I1', {
+      maxGenerations: 6,
+      showMissing: false,
+      yearsOnly: true,
+      placesMode: 'none',
+    })!;
+    expect(cyclicRoot.id).toBe('I1');
+    expect(cyclicRoot.children?.map((c) => c.id)).toEqual(['I2']);
+    // I2's parent I1 is already on the ancestry path, so recursion terminates safely
+    expect(cyclicRoot.children?.[0]?.children).toBeUndefined();
+
+    // Pedigree collapse: I4 is grandfather on both paternal and maternal sides
+    const collapseData: SimpleData = {
+      individuals: [
+        { id: 'I1', name: { full: 'Child' }, sex: 'M', famc: ['F1'], fams: [], mediaIds: [] },
+        { id: 'I2', name: { full: 'Father' }, sex: 'M', famc: ['F2'], fams: ['F1'], mediaIds: [] },
+        { id: 'I3', name: { full: 'Mother' }, sex: 'F', famc: ['F3'], fams: ['F1'], mediaIds: [] },
+        {
+          id: 'I4',
+          name: { full: 'Shared Granddad' },
+          sex: 'M',
+          famc: [],
+          fams: ['F2', 'F3'],
+          mediaIds: [],
+        },
+      ],
+      families: [
+        { id: 'F1', husb: 'I2', wife: 'I3', children: ['I1'] },
+        { id: 'F2', husb: 'I4', children: ['I2'] },
+        { id: 'F3', husb: 'I4', children: ['I3'] },
+      ],
+    };
+    const collapseRoot = buildArbreHierarchy(collapseData, 'I1', {
+      maxGenerations: 4,
+      showMissing: false,
+      yearsOnly: true,
+      placesMode: 'none',
+    })!;
+    expect(collapseRoot.children?.[0]?.children?.[0]).toMatchObject({ id: 'I4', sosa: 4 });
+    expect(collapseRoot.children?.[1]?.children?.[0]).toMatchObject({ id: 'I4', sosa: 6 });
+  });
+
+  it('resolves all 11 color schemes in both light and dark modes with readable contrast', () => {
+    const root = buildArbreHierarchy(createSampleSimpleData(), 'I1', {
+      maxGenerations: 4,
+      showMissing: true,
+      yearsOnly: true,
+      placesMode: 'reduced',
+    })!;
+    const h = hierarchy(root);
+    const knownNodes = h.descendants().filter((d) => d.data.id !== null);
+
+    for (const scheme of ALL_SCHEMES) {
+      const light = createColorResolver(h, scheme, 'light');
+      const dark = createColorResolver(h, scheme, 'dark');
+
+      for (const d of knownNodes) {
+        const lRgb = light.getCellRgb(d.data);
+        const dRgb = dark.getCellRgb(d.data);
+        expect(lRgb).toHaveLength(3);
+        expect(dRgb).toHaveLength(3);
+        for (const ch of [...lRgb, ...dRgb]) {
+          expect(ch).toBeGreaterThanOrEqual(0);
+          expect(ch).toBeLessThanOrEqual(255);
+        }
+        expect(['#0f172a', '#f8fafc']).toContain(light.textFillFor(d.data, false));
+        expect(['#0f172a', '#f8fafc']).toContain(dark.textFillFor(d.data, false));
+      }
+
+      if (GRADIENT_SCHEMES.includes(scheme)) {
+        // Dark-mode gradient ramps must use dark-appropriate fills and light text
+        for (const d of knownNodes) {
+          const [r, g, b] = dark.getCellRgb(d.data);
+          const lum = r * 0.299 + g * 0.587 + b * 0.114;
+          expect(lum).toBeLessThan(155);
+          expect(dark.textFillFor(d.data, false)).toBe('#f8fafc');
+        }
+      }
+    }
+  });
+
+  it('normalizes valid and out-of-range settings and builds localized schemas for EN/PL/FR', () => {
     expect(parseSettings(undefined)).toMatchObject({
       maxGenerations: 6,
       angleDeg: 210,
@@ -152,5 +280,51 @@ describe('Arbre-o-matic adapter, weights, colors & settings', () => {
       colorScheme: 'sex',
       placesMode: 'reduced',
     });
+
+    for (const locale of ['en', 'pl', 'fr']) {
+      const schema = buildSettingsSchema(locale);
+      expect(schema.sections).toHaveLength(2);
+      const keys = schema.sections.flatMap((s) => s.fields.map((f) => f.key));
+      expect(keys).toEqual([
+        'generations',
+        'angle',
+        'colorScheme',
+        'chronologyMode',
+        'showMarriages',
+        'showMissing',
+        'placesMode',
+        'yearsOnly',
+        'givenFirst',
+        'firstNameOnly',
+        'invertTextArc',
+      ]);
+      for (const section of schema.sections) {
+        expect(section.title.trim().length).toBeGreaterThan(0);
+        for (const field of section.fields) {
+          expect(field.label.trim().length).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('keeps i18n catalogs in sync with manifest.json for EN, PL, and FR', () => {
+    const en = getMessages('en');
+    const pl = getMessages('pl');
+    const fr = getMessages('fr');
+
+    expect(en.title).toBe(manifest.title);
+    expect(pl.title).toBe(manifest.locales.pl.title);
+    expect(fr.title).toBe(manifest.locales.fr.title);
+    expect(manifest.capabilities.queries).toEqual(['getAncestors']);
+
+    for (const catalog of [en, pl, fr]) {
+      for (const [key, value] of Object.entries(catalog)) {
+        if (typeof value === 'string') {
+          expect(value.trim().length, `empty string for ${key}`).toBeGreaterThan(0);
+        } else {
+          expect(value(1).trim().length, `empty formatted sosa for ${key}`).toBeGreaterThan(0);
+        }
+      }
+    }
   });
 });

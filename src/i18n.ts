@@ -6,7 +6,6 @@ export interface ArbreMessages {
   title: string;
   sectionLayout: string;
   sectionContent: string;
-  sectionColors: string;
   generations: string;
   angle: string;
   chronologyMode: string;
@@ -34,7 +33,13 @@ export interface ArbreMessages {
   firstNameOnly: string;
   invertTextArc: string;
   emptyNoRoot: string;
+  emptyNotFound: string;
+  loadError: string;
   loading: string;
+  partialNotice: string;
+  dismissNotice: string;
+  unnamed: string;
+  selectedPersonFallback: string;
   zoomIn: string;
   zoomOut: string;
   zoomFit: string;
@@ -46,7 +51,6 @@ const EN: ArbreMessages = {
   title: 'Arbre-o-matic Fan Chart',
   sectionLayout: 'Fan geometry',
   sectionContent: 'Names, dates & places',
-  sectionColors: 'Coloring',
   generations: 'Generations',
   angle: 'Fan angle',
   chronologyMode: 'Chronological spacing',
@@ -74,7 +78,13 @@ const EN: ArbreMessages = {
   firstNameOnly: 'First given name only',
   invertTextArc: 'Flip bottom-half arc text',
   emptyNoRoot: 'Select a person to display the Arbre-o-matic fan chart.',
+  emptyNotFound: 'Selected person could not be found in this dataset.',
+  loadError: 'Failed to load ancestor data. Please try again.',
   loading: 'Rendering fan chart…',
+  partialNotice: 'Showing a partial ancestor dataset — some remote branches may be truncated.',
+  dismissNotice: 'Dismiss notice',
+  unnamed: 'N.N.',
+  selectedPersonFallback: 'Selected person',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   zoomFit: 'Fit to view',
@@ -86,7 +96,6 @@ const PL: ArbreMessages = {
   title: 'Wykres wachlarzowy Arbre-o-matic',
   sectionLayout: 'Geometria wachlarza',
   sectionContent: 'Imiona, nazwiska, daty i miejsca',
-  sectionColors: 'Kolorystyka',
   generations: 'Pokolenia',
   angle: 'Kąt wachlarza',
   chronologyMode: 'Skala chronologiczna',
@@ -114,7 +123,14 @@ const PL: ArbreMessages = {
   firstNameOnly: 'Tylko pierwsze imię',
   invertTextArc: 'Odwracaj tekst w dolnej połowie łuku',
   emptyNoRoot: 'Wybierz osobę, aby wyświetlić wachlarz Arbre-o-matic.',
+  emptyNotFound: 'Nie znaleziono wybranej osoby w tym zbiorze danych.',
+  loadError: 'Nie udało się wczytać danych przodków. Spróbuj ponownie.',
   loading: 'Generowanie wachlarza…',
+  partialNotice:
+    'Wyświetlono częściowy zbiór przodków — niektóre zdalne gałęzie mogą być skrócone.',
+  dismissNotice: 'Zamknij powiadomienie',
+  unnamed: 'N.N.',
+  selectedPersonFallback: 'Wybrana osoba',
   zoomIn: 'Powiększ',
   zoomOut: 'Pomniejsz',
   zoomFit: 'Dopasuj widok',
@@ -126,7 +142,6 @@ const FR: ArbreMessages = {
   title: 'Éventail Arbre-o-matic',
   sectionLayout: 'Géométrie',
   sectionContent: 'Noms, dates et lieux',
-  sectionColors: 'Coloration',
   generations: 'Générations',
   angle: 'Angle de l’éventail',
   chronologyMode: 'Échelle chronologique',
@@ -154,7 +169,14 @@ const FR: ArbreMessages = {
   firstNameOnly: 'Premier prénom seul',
   invertTextArc: 'Inverser le texte du bas',
   emptyNoRoot: 'Sélectionnez un individu pour afficher l’éventail Arbre-o-matic.',
+  emptyNotFound: 'L’individu sélectionné est introuvable dans cet ensemble de données.',
+  loadError: 'Échec du chargement des ancêtres. Veuillez réessayer.',
   loading: 'Génération de l’éventail…',
+  partialNotice:
+    'Affichage d’un jeu d’ancêtres partiel — certaines branches distantes peuvent être tronquées.',
+  dismissNotice: 'Fermer l’avis',
+  unnamed: 'N.N.',
+  selectedPersonFallback: 'Individu sélectionné',
   zoomIn: 'Zoomer',
   zoomOut: 'Dézoomer',
   zoomFit: 'Ajuster',

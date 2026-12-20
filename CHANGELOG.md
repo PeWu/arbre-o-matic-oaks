@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.5] - 2026-12-20
+
+- Add keyboard navigation (`Tab`/`Enter`/`Space`) on fan wedges, in-place selection overlay, and dark-mode gradient palettes
+- Fix dark-mode `print-html`/`svg` export legibility and narrow-pane selection pill overlap with the zoom toolbar
+- Adopt `@oaksjs/plugin@^0.1.4` helpers, partial-source notice banner, localized `N.N.` fallback, and expanded Vitest tests
+
 ## [0.1.4] - 2026-12-20
 
 - Mount viewport inside `#app` instead of replacing `document.body`

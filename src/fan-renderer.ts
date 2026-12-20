@@ -8,7 +8,7 @@
 import { hierarchy, type HierarchyNode } from 'd3-hierarchy';
 import { select } from 'd3-selection';
 import { arc as d3Arc, line as d3Line } from 'd3-shape';
-import type { ArbreNode, PlacesDisplayMode } from './adapter.js';
+import { formatArbrePersonName, type ArbreNode, type PlacesDisplayMode } from './adapter.js';
 import { createColorResolver, type ColorSchemeId } from './colors.js';
 import { applyGenerationWeights, GEN_WEIGHTS } from './weights.js';
 
@@ -32,6 +32,50 @@ export interface FanRenderConfig {
   selectedPersonId: string | null;
   dimensions?: number;
   title?: string;
+  backgroundColor?: string;
+  unknownLabel?: string;
+  sosaLabel?: (n: number) => string;
+}
+
+const SELECTION_RING_STROKE_WIDTH = '0.042px';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * Updates the active selection highlight in place without rebuilding the SVG or re-running
+ * text auto-fitting. Renders a top-layer `.aom-selection-ring` so adjacent wedges and
+ * marriage rings never clip the highlight.
+ */
+export function updateFanSelection(
+  svgElement: SVGSVGElement,
+  selectedPersonId: string | null,
+): void {
+  const wedges = svgElement.querySelectorAll<SVGPathElement>('.aom-wedge');
+  const selectedPaths: string[] = [];
+
+  for (const wedge of wedges) {
+    const pid = wedge.getAttribute('data-person-id') || null;
+    const isSelected = Boolean(selectedPersonId && pid === selectedPersonId);
+    wedge.classList.toggle('is-selected', isSelected);
+    if (isSelected) {
+      const d = wedge.getAttribute('d');
+      if (d) selectedPaths.push(d);
+    }
+  }
+
+  const overlay = svgElement.querySelector<SVGGElement>('#selection-overlay');
+  if (!overlay) return;
+  overlay.replaceChildren();
+
+  for (const d of selectedPaths) {
+    const ring = document.createElementNS(SVG_NS, 'path');
+    ring.setAttribute('class', 'aom-selection-ring');
+    ring.setAttribute('d', d);
+    ring.setAttribute('fill', 'none');
+    ring.setAttribute('stroke', 'var(--oaks-accent, #2563eb)');
+    ring.setAttribute('stroke-width', SELECTION_RING_STROKE_WIDTH);
+    ring.setAttribute('stroke-linejoin', 'round');
+    overlay.append(ring);
+  }
 }
 
 export interface FanRenderCallbacks {
@@ -183,6 +227,15 @@ export function renderArbreFan(
   const marginScale = 0.94;
   const defs = svg.append('defs');
 
+  if (config.backgroundColor) {
+    svg
+      .append('rect')
+      .attr('class', 'aom-bg-rect')
+      .attr('width', width)
+      .attr('height', height)
+      .attr('fill', config.backgroundColor);
+  }
+
   const center = svg
     .append('g')
     .attr(
@@ -221,6 +274,20 @@ export function renderArbreFan(
 
   const descendants = rootNode.descendants() as PolarHierarchyNode[];
   const strokeWidth = 0.014;
+  const unknownLabel = config.unknownLabel ?? 'N.N.';
+  const sosaLabel = config.sosaLabel ?? ((n: number) => `Sosa #${n}`);
+
+  const buildAriaLabel = (d: PolarHierarchyNode): string | null => {
+    if (!d.data.id) return null;
+    const name = formatArbrePersonName(d.data, unknownLabel);
+    const b = d.data.birth.date?.display ?? '';
+    const de = d.data.death.date?.display ?? '';
+    const lifespan = b && de ? `${b}–${de}` : b ? b : de ? `–${de}` : '';
+    const parts = [name];
+    if (lifespan) parts.push(lifespan);
+    parts.push(sosaLabel(d.data.sosa));
+    return parts.join(', ');
+  };
 
   // Individual wedges
   g.append('g')
@@ -229,25 +296,19 @@ export function renderArbreFan(
     .data(descendants)
     .enter()
     .append('path')
-    .attr('class', (d) => {
-      const isSelected = Boolean(config.selectedPersonId && d.data.id === config.selectedPersonId);
-      return `aom-wedge${d.data.id ? ' is-known' : ' is-empty'}${isSelected ? ' is-selected' : ''}`;
-    })
+    .attr('class', (d) => `aom-wedge${d.data.id ? ' is-known' : ' is-empty'}`)
     .attr('data-person-id', (d) => d.data.id ?? '')
     .attr('data-sosa', (d) => String(d.data.sosa))
+    .attr('tabindex', (d) => (d.data.id ? '0' : null))
+    .attr('role', (d) => (d.data.id ? 'button' : null))
+    .attr('aria-label', (d) => buildAriaLabel(d))
     .attr('d', (d) => individualArc(d) ?? '')
     .attr('fill', (d) => {
       const [r, gr, b] = getCellRgb(d.data);
       return `rgb(${r}, ${gr}, ${b})`;
     })
-    .attr('stroke', (d) =>
-      config.selectedPersonId && d.data.id === config.selectedPersonId ? '#2563eb' : strokeColor,
-    )
-    .attr('stroke-width', (d) =>
-      config.selectedPersonId && d.data.id === config.selectedPersonId
-        ? `${strokeWidth * 3}px`
-        : `${strokeWidth}px`,
-    )
+    .attr('stroke', strokeColor)
+    .attr('stroke-width', `${strokeWidth}px`)
     .on('click', (event, d) => {
       if (!d.data.id) return;
       event.stopPropagation();
@@ -257,6 +318,18 @@ export function renderArbreFan(
       if (!d.data.id) return;
       event.stopPropagation();
       callbacks.onFocusPerson?.(d.data);
+    })
+    .on('keydown', (event: KeyboardEvent, d) => {
+      if (!d.data.id) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        event.stopPropagation();
+        callbacks.onFocusPerson?.(d.data);
+      } else if (event.key === ' ' || event.key === 'Spacebar') {
+        event.preventDefault();
+        event.stopPropagation();
+        callbacks.onSelectPerson?.(d.data);
+      }
     });
 
   // Marriage rings
@@ -382,13 +455,24 @@ export function renderArbreFan(
   }
 
   // Text formatting helpers
+  const isUnnamedKnown = (d: PolarHierarchyNode) =>
+    d.data.id !== null && !d.data.name && !d.data.surname;
   const givenName = (d: PolarHierarchyNode) => {
     const full = d.data.name;
     return config.firstNameOnly ? (full.split(/\s+/)[0] ?? '') : full;
   };
-  const nameFirst = (d: PolarHierarchyNode) => (config.givenFirst ? givenName(d) : d.data.surname);
-  const nameSecond = (d: PolarHierarchyNode) => (config.givenFirst ? d.data.surname : givenName(d));
-  const nameInline = (d: PolarHierarchyNode) => `${nameFirst(d)} ${nameSecond(d)}`.trim();
+  const nameFirst = (d: PolarHierarchyNode) => {
+    if (isUnnamedKnown(d)) return unknownLabel;
+    return config.givenFirst ? givenName(d) : d.data.surname;
+  };
+  const nameSecond = (d: PolarHierarchyNode) => {
+    if (isUnnamedKnown(d)) return '';
+    return config.givenFirst ? d.data.surname : givenName(d);
+  };
+  const nameInline = (d: PolarHierarchyNode) => {
+    if (isUnnamedKnown(d)) return unknownLabel;
+    return `${nameFirst(d)} ${nameSecond(d)}`.trim();
+  };
 
   const textBirth = (d: PolarHierarchyNode) => {
     const dateStr = d.data.birth.date?.display ?? '';
@@ -534,6 +618,9 @@ export function renderArbreFan(
       true,
     );
   }
+
+  g.append('g').attr('id', 'selection-overlay').attr('pointer-events', 'none');
+  updateFanSelection(svgElement, config.selectedPersonId);
 
   autoFitTextPaths(svgElement);
 

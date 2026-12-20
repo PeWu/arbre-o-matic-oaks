@@ -26,7 +26,14 @@ export type Rgb = [number, number, number];
 type ColorSchemeSpec =
   | { type: 'none' }
   | { type: 'dual'; f: (d: ArbreNode) => boolean | null; color1: string; color2: string }
-  | { type: 'gradient'; f: (d: ArbreNode) => number | null; colorStart: string; colorEnd: string }
+  | {
+      type: 'gradient';
+      f: (d: ArbreNode) => number | null;
+      colorStart: string;
+      colorEnd: string;
+      darkColorStart: string;
+      darkColorEnd: string;
+    }
   | { type: 'textual'; f: (d: ArbreNode) => string | null };
 
 export interface ColorResolver {
@@ -44,6 +51,8 @@ const COLOR_SCHEMES: Record<ColorSchemeId, ColorSchemeSpec> = {
     f: (d) => d.generation,
     colorStart: '#fbc79f',
     colorEnd: '#ceffce',
+    darkColorStart: '#7c3f1d',
+    darkColorEnd: '#1d5e3a',
   },
   agedeath: {
     type: 'gradient',
@@ -55,6 +64,8 @@ const COLOR_SCHEMES: Record<ColorSchemeId, ColorSchemeSpec> = {
     },
     colorStart: '#f9b4b4',
     colorEnd: '#bafcff',
+    darkColorStart: '#7a2832',
+    darkColorEnd: '#155e75',
   },
   agemarriage: {
     type: 'gradient',
@@ -66,12 +77,16 @@ const COLOR_SCHEMES: Record<ColorSchemeId, ColorSchemeSpec> = {
     },
     colorStart: '#8ef389',
     colorEnd: '#d5b4f9',
+    darkColorStart: '#1e5c35',
+    darkColorEnd: '#55327a',
   },
   birthdate: {
     type: 'gradient',
     f: (d) => d.birth.date?.year ?? null,
     colorStart: '#7c8594',
     colorEnd: '#bafcff',
+    darkColorStart: '#273449',
+    darkColorEnd: '#145d75',
   },
   patronym: { type: 'textual', f: (d) => d.surname || null },
   birthtown: { type: 'textual', f: (d) => d.birth.place?.town ?? null },
@@ -85,6 +100,8 @@ const COLOR_SCHEMES: Record<ColorSchemeId, ColorSchemeSpec> = {
     f: (d) => d.childrenCount,
     colorStart: '#bafcff',
     colorEnd: '#f9b4b4',
+    darkColorStart: '#155e75',
+    darkColorEnd: '#7a2832',
   },
 };
 
@@ -167,8 +184,8 @@ export function createColorResolver(
     });
     const minVal = vals.length ? Math.min(...vals) : 0;
     const maxVal = vals.length ? Math.max(...vals) : 1;
-    const c1 = hexToRgb(scheme.colorStart);
-    const c2 = hexToRgb(scheme.colorEnd);
+    const c1 = hexToRgb(isDark ? scheme.darkColorStart : scheme.colorStart);
+    const c2 = hexToRgb(isDark ? scheme.darkColorEnd : scheme.colorEnd);
     valueColorFn = (raw) => {
       if (typeof raw !== 'number' || !Number.isFinite(raw)) return defaultIndividualRgb;
       const t = maxVal !== minVal ? (raw - minVal) / (maxVal - minVal) : 0.5;
