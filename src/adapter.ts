@@ -71,16 +71,24 @@ function formatArbreDate(date: SimpleDate | undefined, yearsOnly: boolean): Arbr
     return raw ? { display: raw } : undefined;
   }
 
+  const endYear =
+    (date.qualifier === 'between' || date.qualifier === 'from_to') &&
+    typeof date.end?.year === 'number' &&
+    Number.isFinite(date.end.year)
+      ? date.end.year
+      : undefined;
+  const endSuffix = endYear !== undefined ? `–${endYear}` : '';
+
   if (yearsOnly || (!date.month && !date.day)) {
-    return { display: `${prefix}${year}`, year };
+    return { display: `${prefix}${year}${endSuffix}`, year };
   }
   if (date.day && date.month) {
-    return { display: `${prefix}${pad2(date.day)}/${pad2(date.month)}/${year}`, year };
+    return { display: `${prefix}${pad2(date.day)}/${pad2(date.month)}/${year}${endSuffix}`, year };
   }
   if (date.month) {
-    return { display: `${prefix}${pad2(date.month)}/${year}`, year };
+    return { display: `${prefix}${pad2(date.month)}/${year}${endSuffix}`, year };
   }
-  return { display: `${prefix}${year}`, year };
+  return { display: `${prefix}${year}${endSuffix}`, year };
 }
 
 /** Parses a comma-separated place string into town/region/country and display label. */

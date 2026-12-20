@@ -56,6 +56,11 @@ export function updateFanSelection(
     const pid = wedge.getAttribute('data-person-id') || null;
     const isSelected = Boolean(selectedPersonId && pid === selectedPersonId);
     wedge.classList.toggle('is-selected', isSelected);
+    if (pid) {
+      wedge.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    } else {
+      wedge.removeAttribute('aria-pressed');
+    }
     if (isSelected) {
       const d = wedge.getAttribute('d');
       if (d) selectedPaths.push(d);
@@ -103,12 +108,18 @@ function meanAngle(a: number, b: number): number {
 
 /** Shrinks overflowing `<textPath>` font sizes via binary search so labels fit inside wedges. */
 function autoFitTextPaths(svgElement: SVGSVGElement): void {
+  const pathsById = new Map<string, SVGPathElement>();
+  for (const pathEl of svgElement.querySelectorAll<SVGPathElement>('defs path[id]')) {
+    const id = pathEl.getAttribute('id');
+    if (id) pathsById.set(id, pathEl);
+  }
+
   const textPaths = svgElement.querySelectorAll<SVGTextPathElement>('textPath');
   for (const tp of textPaths) {
     const textEl = tp.parentElement as SVGTextElement | null;
     const href = tp.getAttribute('href') || tp.getAttribute('xlink:href');
     if (!textEl || !href?.startsWith('#')) continue;
-    const pathEl = svgElement.querySelector<SVGPathElement>(href);
+    const pathEl = pathsById.get(href.slice(1));
     if (!pathEl || typeof pathEl.getTotalLength !== 'function') continue;
 
     const maxLen = pathEl.getTotalLength() / 2;

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6] - 2026-12-20
+
+- Fix false-positive partial-dataset banner on eager local GEDCOM sources via `isPartialSubgraph` from `@oaksjs/plugin@^0.1.5`
+- Refresh SVG wedge `aria-label` attributes on locale changes, set `aria-pressed` on selected wedges, and fix `setRoot` retry after `not-found`
+- Improve narrow-pane `fitToViewport` zoom range, light-background export contrast from dark mode, 10-generation text auto-fit performance, date range formatting, and dark-mode wedge hover
+- Adopt `mergeSettings`, add Polish and French plugin READMEs, and expand DOM and `createMockPluginHost` protocol tests
+
 ## [0.1.5] - 2026-12-20
 
 - Add keyboard navigation (`Tab`/`Enter`/`Space`) on fan wedges, in-place selection overlay, and dark-mode gradient palettes
@@ -13,7 +20,8 @@
 
 ## [0.1.3] - 2026-12-19
 
-- Switch the `generations` setting from dropdown select to a numeric stepper (`type: 'number'`).\n- Align CSS tokens with `--oaks-*`, set `color-scheme`, and add `:focus-visible` outlines on viewport controls.
+- Switch the `generations` setting from dropdown select to a numeric stepper (`type: 'number'`).
+- Align CSS tokens with `--oaks-*`, set `color-scheme`, and add `:focus-visible` outlines on viewport controls.
 
 ## [0.1.2] - 2026-12-17
 

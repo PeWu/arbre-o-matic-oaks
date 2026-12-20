@@ -3,6 +3,7 @@
  */
 
 import type { SettingsSchema, SettingsValues } from '@oaksjs/plugin';
+import { mergeSettings } from '@oaksjs/plugin/helpers';
 import type { PlacesDisplayMode } from './adapter.js';
 import type { ColorSchemeId } from './colors.js';
 import { getMessages } from './i18n.js';
@@ -21,6 +22,20 @@ export interface PluginSettings {
   invertTextArc: boolean;
 }
 
+const DEFAULT_RAW_SETTINGS: SettingsValues = {
+  generations: 6,
+  angle: '210',
+  colorScheme: 'sex',
+  showMarriages: true,
+  chronologyMode: false,
+  showMissing: false,
+  placesMode: 'reduced',
+  yearsOnly: true,
+  givenFirst: true,
+  firstNameOnly: false,
+  invertTextArc: true,
+};
+
 const VALID_SCHEMES = new Set<ColorSchemeId>([
   'sex',
   'generation',
@@ -37,22 +52,23 @@ const VALID_SCHEMES = new Set<ColorSchemeId>([
 
 /** Validates and normalizes raw OAKS `SettingsValues` into strongly typed `PluginSettings`. */
 export function parseSettings(raw: SettingsValues | undefined): PluginSettings {
-  const g = Number(raw?.generations ?? 6);
-  const a = Number(raw?.angle ?? 210);
-  const schemeRaw = String(raw?.colorScheme ?? 'sex') as ColorSchemeId;
-  const placesRaw = String(raw?.placesMode ?? 'reduced');
+  const merged = mergeSettings(DEFAULT_RAW_SETTINGS, raw);
+  const g = Number(merged.generations);
+  const a = Number(merged.angle);
+  const schemeRaw = String(merged.colorScheme) as ColorSchemeId;
+  const placesRaw = String(merged.placesMode);
   return {
     maxGenerations: Number.isInteger(g) && g >= 2 && g <= 10 ? g : 6,
     angleDeg: Number.isFinite(a) && a >= 180 && a <= 360 ? a : 210,
     colorScheme: VALID_SCHEMES.has(schemeRaw) ? schemeRaw : 'sex',
-    showMarriages: raw?.showMarriages !== false,
-    chronologyMode: raw?.chronologyMode === true,
-    showMissing: raw?.showMissing === true,
+    showMarriages: merged.showMarriages !== false,
+    chronologyMode: merged.chronologyMode === true,
+    showMissing: merged.showMissing === true,
     placesMode: placesRaw === 'full' || placesRaw === 'none' ? placesRaw : 'reduced',
-    yearsOnly: raw?.yearsOnly !== false,
-    givenFirst: raw?.givenFirst !== false,
-    firstNameOnly: raw?.firstNameOnly === true,
-    invertTextArc: raw?.invertTextArc !== false,
+    yearsOnly: merged.yearsOnly !== false,
+    givenFirst: merged.givenFirst !== false,
+    firstNameOnly: merged.firstNameOnly === true,
+    invertTextArc: merged.invertTextArc !== false,
   };
 }
 

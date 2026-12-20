@@ -20,6 +20,42 @@ export interface FanExportParams {
   options?: ExportOptions;
 }
 
+/** Returns true when a CSS background color string represents a light canvas requiring dark ink. */
+function isLightBackground(color: string): boolean {
+  const trimmed = color.trim().toLowerCase();
+  if (!trimmed || trimmed === 'transparent' || trimmed === 'none') return false;
+  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(trimmed);
+  if (hexMatch) {
+    const raw = hexMatch[1]!;
+    const full =
+      raw.length === 3
+        ? raw
+            .split('')
+            .map((c) => c + c)
+            .join('')
+        : raw;
+    const n = Number.parseInt(full, 16);
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    return r * 0.299 + g * 0.587 + b * 0.114 > 155;
+  }
+  const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(trimmed);
+  if (rgbMatch) {
+    const r = Number(rgbMatch[1]);
+    const g = Number(rgbMatch[2]);
+    const b = Number(rgbMatch[3]);
+    return r * 0.299 + g * 0.587 + b * 0.114 > 155;
+  }
+  return (
+    trimmed === 'white' ||
+    trimmed === 'ivory' ||
+    trimmed === 'snow' ||
+    trimmed === 'whitesmoke' ||
+    trimmed === 'ghostwhite'
+  );
+}
+
 /**
  * Renders the fan chart onto a clean detached `<svg>` (with title and without selection outline)
  * and serializes it into the requested OAKS `ExportFormat`.
@@ -39,7 +75,10 @@ export async function exportFanChart(params: FanExportParams): Promise<ExportRes
   document.body.append(hostEl);
 
   try {
-    const renderTheme: ThemeMode = format === 'print-html' ? 'light' : theme;
+    const explicitLightBg =
+      typeof options?.backgroundColor === 'string' && isLightBackground(options.backgroundColor);
+    const renderTheme: ThemeMode =
+      format === 'print-html' || (theme === 'dark' && explicitLightBg) ? 'light' : theme;
     const rootLabel = formatArbrePersonName(hierarchy, messages.unnamed);
     const title =
       typeof options?.title === 'string' && options.title.trim() ? options.title.trim() : rootLabel;

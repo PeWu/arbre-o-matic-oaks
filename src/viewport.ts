@@ -90,7 +90,7 @@ export class ArbreViewport {
     }
 
     this.zoomBehavior = d3Zoom<HTMLDivElement, unknown>()
-      .scaleExtent([0.2, 6])
+      .scaleExtent([0.05, 8])
       .on('zoom', (event: { transform: ZoomTransform }) => {
         const { x, y, k } = event.transform;
         this.stageEl.style.transform = `translate(${x}px, ${y}px) scale(${k})`;

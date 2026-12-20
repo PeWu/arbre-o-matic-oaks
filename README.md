@@ -8,7 +8,7 @@ Genealogical fan chart (_éventail généalogique_) plugin for [OAKS v1](https:/
 
 Load this plugin in any OAKS v1 shell using its versioned manifest URL:
 
-- **v0.1.4 manifest:** https://pewu.github.io/arbre-o-matic-oaks/v0.1.4/manifest.json
+- **v0.1.6 manifest:** https://pewu.github.io/arbre-o-matic-oaks/v0.1.6/manifest.json
 
 ## Features
 

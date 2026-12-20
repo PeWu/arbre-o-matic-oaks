@@ -13,6 +13,7 @@ import {
   type ExportOptions,
   type ExportResult,
   type InitPayload,
+  type OaksPluginCallbacks,
   type OaksPluginContext,
   type SettingsValues,
   type SimpleData,
@@ -23,6 +24,7 @@ import {
   createRenderController,
   injectStyle,
   isCancelledError,
+  isPartialSubgraph,
 } from '@oaksjs/plugin/helpers';
 import { buildArbreHierarchy, type ArbreNode } from './adapter.js';
 import { exportFanChart } from './export.js';
@@ -73,7 +75,7 @@ export class ArbreFanController {
 
   /** Changes the root ancestor and reloads ancestor data (skipping duplicate fetches). */
   async setRoot(personId: string | null): Promise<void> {
-    if (personId === this.currentRootId && this.lastData) {
+    if (personId === this.currentRootId && this.lastHierarchy) {
       return;
     }
     this.currentRootId = personId;
@@ -127,7 +129,7 @@ export class ArbreFanController {
     } else if (this.viewState === 'error') {
       this.viewport.showEmpty(this.messages.loadError);
     } else if (this.lastHierarchy) {
-      this.refreshSelectionPill();
+      this.redrawSvg(false);
     }
 
     if (this.isPartialDataset && !this.viewport.isNoticeDismissed()) {
@@ -189,7 +191,7 @@ export class ArbreFanController {
       );
       if (!isCurrent() || this.destroyed) return;
       this.lastData = res.data;
-      this.isPartialDataset = res.complete === false || res.scope?.truncated === true;
+      this.isPartialDataset = isPartialSubgraph(res, this.ctx.init.sourceInfo);
       if (this.isPartialDataset) {
         this.viewport.showNotice(this.messages.partialNotice);
       } else {
@@ -217,6 +219,7 @@ export class ArbreFanController {
       placesMode: this.settings.placesMode,
     });
     if (!tree) {
+      this.lastData = null;
       this.lastHierarchy = null;
       this.viewState = 'not-found';
       this.viewport.showEmpty(this.messages.emptyNotFound);
@@ -289,38 +292,43 @@ export class ArbreFanController {
   }
 }
 
-let controller: ArbreFanController | null = null;
+/** Creates an isolated OAKS plugin callback set backed by an `ArbreFanController`. */
+export function createArbrePluginCallbacks(): OaksPluginCallbacks<'simple'> {
+  let controller: ArbreFanController | null = null;
 
-createPlugin<'simple'>({
-  async onInit(init, ctx) {
-    controller = new ArbreFanController(init, ctx);
-    await controller.mount();
-    return {
-      settingsSchema: buildSettingsSchema(init.locale),
-      supportedExports: ['svg', 'png', 'print-html'],
-    };
-  },
-  async onRootPersonChange(personId) {
-    await controller?.setRoot(personId);
-  },
-  onSelectedPersonChange(personId) {
-    controller?.setSelected(personId);
-  },
-  async onSettingsChange(settings) {
-    await controller?.updateSettings(settings);
-  },
-  onThemeChange(theme) {
-    controller?.setTheme(theme);
-  },
-  onLocaleChange(locale) {
-    controller?.setLocale(locale);
-  },
-  async onExport(format, options) {
-    if (!controller) throw new Error('Plugin not initialized');
-    return controller.handleExport(format, options);
-  },
-  onDestroy() {
-    controller?.destroy();
-    controller = null;
-  },
-});
+  return {
+    async onInit(init, ctx) {
+      controller = new ArbreFanController(init, ctx);
+      await controller.mount();
+      return {
+        settingsSchema: buildSettingsSchema(init.locale),
+        supportedExports: ['svg', 'png', 'print-html'],
+      };
+    },
+    async onRootPersonChange(personId) {
+      await controller?.setRoot(personId);
+    },
+    onSelectedPersonChange(personId) {
+      controller?.setSelected(personId);
+    },
+    async onSettingsChange(settings) {
+      await controller?.updateSettings(settings);
+    },
+    onThemeChange(theme) {
+      controller?.setTheme(theme);
+    },
+    onLocaleChange(locale) {
+      controller?.setLocale(locale);
+    },
+    async onExport(format, options) {
+      if (!controller) throw new Error('Plugin not initialized');
+      return controller.handleExport(format, options);
+    },
+    onDestroy() {
+      controller?.destroy();
+      controller = null;
+    },
+  };
+}
+
+createPlugin<'simple'>(createArbrePluginCallbacks());

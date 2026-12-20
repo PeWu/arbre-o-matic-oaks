@@ -4,7 +4,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { InitPayload, OaksPluginContext, SimpleData } from '@oaksjs/plugin';
+import {
+  OaksProtocolError,
+  type InitPayload,
+  type OaksPluginContext,
+  type SimpleData,
+} from '@oaksjs/plugin';
 import { buildArbreHierarchy } from './adapter.js';
 import { exportFanChart } from './export.js';
 import { renderArbreFan, updateFanSelection } from './fan-renderer.js';
@@ -98,7 +103,7 @@ function createMockContext(
     getAncestors: vi.fn().mockResolvedValue({
       format: 'simple',
       data: createFixtureData(),
-      complete: true,
+      complete: false,
     }),
     getDescendants: vi.fn(),
     getAll: vi.fn(),
@@ -170,15 +175,20 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     fatherWedge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(onFocusPerson).toHaveBeenCalledWith(expect.objectContaining({ id: 'I2' }));
 
-    // Initial selection ring is in top-layer #selection-overlay
+    // Initial selection ring is in top-layer #selection-overlay and aria-pressed reflects selection
     expect(svg.querySelectorAll('#selection-overlay .aom-selection-ring')).toHaveLength(1);
     expect(rootWedge.classList.contains('is-selected')).toBe(true);
+    expect(rootWedge.getAttribute('aria-pressed')).toBe('true');
+    expect(fatherWedge.getAttribute('aria-pressed')).toBe('false');
+    expect(emptyWedge.getAttribute('aria-pressed')).toBeNull();
 
     // Updating selection in place preserves the exact same SVG wedge nodes
     updateFanSelection(svg, 'I2');
     expect(svg.querySelector('.aom-wedge[data-person-id="I2"]')).toBe(fatherWedge);
     expect(rootWedge.classList.contains('is-selected')).toBe(false);
+    expect(rootWedge.getAttribute('aria-pressed')).toBe('false');
     expect(fatherWedge.classList.contains('is-selected')).toBe(true);
+    expect(fatherWedge.getAttribute('aria-pressed')).toBe('true');
     expect(svg.querySelectorAll('#selection-overlay .aom-selection-ring')).toHaveLength(1);
   });
 
@@ -234,6 +244,22 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     const svgText = String(svgRes.data);
     expect(svgText).toContain('class="aom-bg-rect"');
     expect(svgText).toContain('fill="#0f172a"');
+
+    // Explicit light backgroundColor from dark mode switches title/chart to light contrast
+    const lightBgSvgRes = await exportFanChart({
+      hierarchy: tree,
+      rootPersonId: 'I1',
+      settings: parseSettings(undefined),
+      theme: 'dark',
+      locale: 'en',
+      messages: getMessages('en'),
+      format: 'svg',
+      options: { backgroundColor: '#ffffff' },
+    });
+    const lightBgSvgText = String(lightBgSvgRes.data);
+    expect(lightBgSvgText).toContain('fill="#ffffff"');
+    expect(lightBgSvgText).toContain('fill="#0f172a"');
+    expect(lightBgSvgText).not.toContain('fill="#f1f5f9"');
 
     // Unnamed root uses N.N. fallback with no trailing " — "
     const unnamedTree = buildArbreHierarchy(
@@ -312,5 +338,113 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     expect(document.querySelector('.aom-root')).toBeNull();
     expect(document.getElementById('arbre-o-matic-styles')).toBeNull();
     expect(document.getElementById('sibling-sentinel')).not.toBeNull();
+  });
+
+  it('hides partial notice on eager non-truncated sources and shows it on lazy sources', async () => {
+    // Eager source with complete: false (standard for scoped getAncestors) must NOT show partial notice
+    const eagerInit = createInitPayload();
+    const eagerCtx = createMockContext(eagerInit);
+    const eagerCtrl = new ArbreFanController(eagerInit, eagerCtx);
+    await eagerCtrl.mount();
+
+    const eagerNotice = document.querySelector<HTMLElement>('.oaks-notice')!;
+    expect(eagerNotice.hidden).toBe(true);
+    eagerCtrl.destroy();
+
+    // Lazy (isEager: false) source with complete: false MUST show partial notice
+    const lazyInit = createInitPayload({
+      sourceInfo: {
+        id: 'remote-src',
+        label: 'Remote Source',
+        nativeFormat: 'simple',
+        isEager: false,
+      },
+    });
+    const lazyCtx = createMockContext(lazyInit);
+    const lazyCtrl = new ArbreFanController(lazyInit, lazyCtx);
+    await lazyCtrl.mount();
+
+    const lazyNotice = document.querySelector<HTMLElement>('.oaks-notice')!;
+    expect(lazyNotice.hidden).toBe(false);
+    lazyCtrl.destroy();
+  });
+
+  it('refreshes wedge aria-labels on setLocale, handles CANCELLED, no-root, not-found retry, settings, theme, and pointer interactions', async () => {
+    const init = createInitPayload({ rootPersonId: null });
+    const ctx = createMockContext(init);
+    const ctrl = new ArbreFanController(init, ctx);
+    await ctrl.mount();
+
+    // no-root state
+    const emptyEl = document.querySelector<HTMLElement>('.oaks-empty')!;
+    expect(emptyEl.hidden).toBe(false);
+    expect(emptyEl.textContent).toBe(getMessages('en').emptyNoRoot);
+    expect(ctx.getAncestors).not.toHaveBeenCalled();
+
+    // not-found state when root is missing from returned data
+    (ctx.getAncestors as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      format: 'simple',
+      data: { individuals: [], families: [] },
+      complete: false,
+    });
+    await ctrl.setRoot('I1');
+    expect(emptyEl.hidden).toBe(false);
+    expect(emptyEl.textContent).toBe(getMessages('en').emptyNotFound);
+
+    // Retrying setRoot with the same personId after not-found MUST re-fetch and render
+    await ctrl.setRoot('I1');
+    expect(ctx.getAncestors).toHaveBeenCalledTimes(2);
+    expect(emptyEl.hidden).toBe(true);
+
+    // Wedge aria-label starts in English and refreshes on setLocale
+    expect(
+      document.querySelector('.aom-wedge[data-person-id="I1"]')?.getAttribute('aria-label'),
+    ).toContain('Sosa #1');
+    ctrl.setLocale('pl');
+    expect(
+      document.querySelector('.aom-wedge[data-person-id="I1"]')?.getAttribute('aria-label'),
+    ).toContain('Sosa nr 1');
+    ctrl.setLocale('fr');
+    expect(
+      document.querySelector('.aom-wedge[data-person-id="I1"]')?.getAttribute('aria-label'),
+    ).toContain('Sosa n°1');
+
+    // Wedge click selects person, pill button click & dblclick re-root
+    const fatherWedge = document.querySelector<SVGPathElement>('.aom-wedge[data-person-id="I2"]')!;
+    fatherWedge.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(ctx.selectPerson).toHaveBeenCalledWith('I2');
+    const pillBtn = document.querySelector<HTMLButtonElement>('.oaks-pill-btn')!;
+    expect(pillBtn).not.toBeNull();
+    pillBtn.click();
+    expect(ctx.setRootPerson).toHaveBeenCalledWith('I2');
+    await Promise.resolve();
+
+    // Re-root back to I1 via dblclick
+    const rootWedge = document.querySelector<SVGPathElement>('.aom-wedge[data-person-id="I1"]')!;
+    if (rootWedge) {
+      rootWedge.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    }
+    await ctrl.setRoot('I1');
+
+    // Non-generation settings change redraws without re-fetching; generations change re-fetches
+    const callsBeforeSettings = (ctx.getAncestors as ReturnType<typeof vi.fn>).mock.calls.length;
+    await ctrl.updateSettings({ colorScheme: 'generation', angle: '270' });
+    expect(ctx.getAncestors).toHaveBeenCalledTimes(callsBeforeSettings);
+    await ctrl.updateSettings({ generations: 4 });
+    expect(ctx.getAncestors).toHaveBeenCalledTimes(callsBeforeSettings + 1);
+
+    // setTheme('dark') updates document theme attribute and redraws
+    ctrl.setTheme('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.querySelector('.aom-wedge')?.getAttribute('stroke')).toBe('#64748b');
+
+    // CANCELLED protocol error is swallowed without entering error state
+    (ctx.getAncestors as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new OaksProtocolError({ code: 'CANCELLED', message: 'cancelled', retryable: true }),
+    );
+    await ctrl.setRoot('I2');
+    expect(emptyEl.hidden).toBe(true);
+
+    ctrl.destroy();
   });
 });

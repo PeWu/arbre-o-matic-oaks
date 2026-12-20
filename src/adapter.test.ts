@@ -167,6 +167,34 @@ describe('Arbre-o-matic adapter, weights, colors, settings & i18n', () => {
     expect(formatArbrePersonName({ name: 'Ada', surname: '' })).toBe('Ada');
   });
 
+  it('formats between and from_to date ranges with end year', () => {
+    const data: SimpleData = {
+      individuals: [
+        {
+          id: 'I1',
+          name: { given: 'Jan', surname: 'Nowak', full: 'Jan Nowak' },
+          sex: 'M',
+          birth: { date: { qualifier: 'between', year: 1840, end: { year: 1845 } } },
+          death: { date: { qualifier: 'from_to', year: 1901, end: { year: 1903 } } },
+          famc: [],
+          fams: [],
+          mediaIds: [],
+        },
+      ],
+      families: [],
+    };
+    const root = buildArbreHierarchy(data, 'I1', {
+      maxGenerations: 2,
+      showMissing: false,
+      yearsOnly: true,
+      placesMode: 'none',
+    })!;
+    expect(root.birth.date?.display).toBe('1840–1845');
+    expect(root.birth.date?.year).toBe(1840);
+    expect(root.death.date?.display).toBe('1901–1903');
+    expect(root.death.date?.year).toBe(1901);
+  });
+
   it('guards against ancestor cycles and supports pedigree collapse safely', () => {
     // Cycle: I1 -> parent I2 -> parent I1
     const cyclicData: SimpleData = {
