@@ -568,4 +568,136 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
 
     ctrl.destroy();
   });
+
+  it('sanitizes export backgroundColor, flips light->dark export ink, and honors custom print-html title', async () => {
+    const tree = buildArbreHierarchy(createFixtureData(), 'I1', {
+      maxGenerations: 2,
+      showMissing: false,
+      yearsOnly: true,
+      placesMode: 'none',
+    })!;
+
+    // Light theme + dark backgroundColor flips chart/title ink to light (#f1f5f9)
+    const darkBgFromLight = await exportFanChart({
+      hierarchy: tree,
+      rootPersonId: 'I1',
+      settings: parseSettings(undefined),
+      theme: 'light',
+      locale: 'en',
+      messages: getMessages('en'),
+      format: 'svg',
+      options: { backgroundColor: '#0f172a' },
+    });
+    const darkSvg = String(darkBgFromLight.data);
+    expect(darkSvg).toContain('fill="#0f172a"');
+    expect(darkSvg).toContain('fill="#f1f5f9"');
+
+    // Unsafe backgroundColor is sanitized back to default background
+    const unsafeBg = await exportFanChart({
+      hierarchy: tree,
+      rootPersonId: 'I1',
+      settings: parseSettings(undefined),
+      theme: 'light',
+      locale: 'en',
+      messages: getMessages('en'),
+      format: 'svg',
+      options: { backgroundColor: 'url(javascript:alert(1))' },
+    });
+    const unsafeSvg = String(unsafeBg.data);
+    expect(unsafeSvg).not.toContain('javascript:');
+    expect(unsafeSvg).toContain('fill="#ffffff"');
+
+    // Custom options.title is honored in print-html <title>
+    const customPrint = await exportFanChart({
+      hierarchy: tree,
+      rootPersonId: 'I1',
+      settings: parseSettings(undefined),
+      theme: 'light',
+      locale: 'en',
+      messages: getMessages('en'),
+      format: 'print-html',
+      options: { title: 'Custom <Fan> Title' },
+    });
+    expect(String(customPrint.data)).toContain('<title>Custom &lt;Fan&gt; Title</title>');
+  });
+
+  it('hides pill when selected === root, resolves off-graph selections via getPeople, and clears pill during re-root', async () => {
+    let resolveExternal!: (val: unknown) => void;
+    const externalPromise = new Promise((r) => {
+      resolveExternal = r;
+    });
+    let resolveReroot!: (val: unknown) => void;
+    const rerootPromise = new Promise((r) => {
+      resolveReroot = r;
+    });
+
+    const getAncestors = vi
+      .fn()
+      .mockResolvedValueOnce({
+        format: 'simple',
+        data: createFixtureData(),
+        complete: true,
+      })
+      .mockReturnValueOnce(rerootPromise);
+
+    const getPeople = vi.fn().mockReturnValueOnce(externalPromise);
+    const init = createInitPayload({ rootPersonId: 'I1', selectedPersonId: 'I1', locale: 'pl' });
+    const ctx = createMockContext(init, { getAncestors, getPeople });
+    const ctrl = new ArbreFanController(init, ctx);
+    await ctrl.mount();
+
+    const pill = document.querySelector<HTMLElement>('.oaks-selection-pill')!;
+    // Pill is hidden when selectedPersonId === currentRootId
+    expect(pill.hidden).toBe(true);
+
+    // Toolbar Fit button uses standardized label ("Dopasuj" in PL, "Fit" in EN)
+    const fitBtn = document.querySelector<HTMLButtonElement>('.oaks-toolbar button:nth-child(2)')!;
+    expect(fitBtn.getAttribute('aria-label')).toBe('Dopasuj');
+    ctrl.setLocale('en');
+    expect(fitBtn.getAttribute('aria-label')).toBe('Fit');
+    ctrl.setLocale('pl');
+
+    // Off-graph selection shows localized fallback while getPeople resolves, never raw ID
+    ctrl.setSelected('I_EXTERNAL');
+    expect(pill.hidden).toBe(false);
+    expect(pill.textContent).toContain('Wybrana osoba');
+    expect(pill.textContent).not.toContain('I_EXTERNAL');
+    expect(getPeople).toHaveBeenCalledWith({ ids: ['I_EXTERNAL'], depth: 0 });
+
+    resolveExternal({
+      format: 'simple',
+      data: {
+        individuals: [
+          {
+            id: 'I_EXTERNAL',
+            name: { given: 'Anna', surname: 'Nowak', full: 'Anna Nowak' },
+            sex: 'F',
+            famc: [],
+            fams: [],
+            mediaIds: [],
+          },
+        ],
+        families: [],
+      },
+      complete: false,
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(pill.textContent).toContain('Anna Nowak');
+
+    // Triggering keyboard Enter re-root on I2 immediately hides the pill and syncs selection while loadData is in flight
+    const fatherWedge = document.querySelector<SVGPathElement>('.aom-wedge[data-person-id="I2"]')!;
+    fatherWedge.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(ctx.setRootPerson).toHaveBeenCalledWith('I2');
+    expect(pill.hidden).toBe(true);
+    expect(fatherWedge.getAttribute('aria-pressed')).toBe('true');
+
+    resolveReroot({
+      format: 'simple',
+      data: createFixtureData(),
+      complete: true,
+    });
+    await Promise.resolve();
+    ctrl.destroy();
+  });
 });

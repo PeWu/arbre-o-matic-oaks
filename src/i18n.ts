@@ -87,7 +87,7 @@ const EN: ArbreMessages = {
   selectedPersonFallback: 'Selected person',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
-  zoomFit: 'Fit to view',
+  zoomFit: 'Fit',
   setAsRoot: 'Show chart for this person',
   sosaLabel: (n) => `Sosa #${n}`,
 };
@@ -133,7 +133,7 @@ const PL: ArbreMessages = {
   selectedPersonFallback: 'Wybrana osoba',
   zoomIn: 'Powiększ',
   zoomOut: 'Pomniejsz',
-  zoomFit: 'Dopasuj widok',
+  zoomFit: 'Dopasuj',
   setAsRoot: 'Ustaw jako osobę główną',
   sosaLabel: (n) => `Sosa nr ${n}`,
 };

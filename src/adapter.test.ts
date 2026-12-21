@@ -343,7 +343,7 @@ describe('Arbre-o-matic adapter, weights, colors, settings & i18n', () => {
     expect(en.title).toBe(manifest.title);
     expect(pl.title).toBe(manifest.locales.pl.title);
     expect(fr.title).toBe(manifest.locales.fr.title);
-    expect(manifest.capabilities.queries).toEqual(['getAncestors']);
+    expect(manifest.capabilities.queries).toEqual(['getAncestors', 'getPeople']);
 
     for (const catalog of [en, pl, fr]) {
       for (const [key, value] of Object.entries(catalog)) {

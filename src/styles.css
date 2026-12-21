@@ -59,15 +59,3 @@ body,
   fill: none;
   pointer-events: none;
 }
-
-[data-theme='dark'] .oaks-pill-btn:hover {
-  color: #0f172a;
-}
-
-@media (max-width: 420px) {
-  .oaks-selection-pill {
-    bottom: 60px;
-    max-width: calc(100% - 28px);
-    overflow: hidden;
-  }
-}

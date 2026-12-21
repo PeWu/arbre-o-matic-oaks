@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.8] - 2026-12-21
+
+- Resolve names for selected relatives outside the current ancestor fan so the selection bar shows their real name
+- Hide the selection bar when the root person is selected, clear it immediately while re-rooting, and keep keyboard Enter re-rooting in sync
+- Sanitize custom export background colors, adapt chart ink for both light and dark export backgrounds, and honor custom print titles
+- Standardize the Fit toolbar label, improve birth-year gradient contrast in light mode, and update to the latest OAKS plugin chrome
+
 ## [0.1.7] - 2026-12-20
 
 - Migrate pan/zoom viewport to `createSvgViewport` from `@oaksjs/plugin@^0.1.6` and drop `d3-zoom`

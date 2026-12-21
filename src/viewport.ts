@@ -110,7 +110,7 @@ export class ArbreViewport {
     onSetRoot: (personId: string) => void,
     outOfTreeLabel?: string,
   ): void {
-    if (!selectedPersonId || !hierarchy) {
+    if (!selectedPersonId || !hierarchy || selectedPersonId === currentRootId) {
       this.vp.setSelectionPill(null);
       return;
     }
@@ -121,26 +121,17 @@ export class ArbreViewport {
       this.vp.setSelectionPill({
         label: formatArbrePersonName(node, this.messages.unnamed),
         meta: this.messages.sosaLabel(node.sosa),
-        ...(personId !== currentRootId
-          ? {
-              actionLabel: this.messages.setAsRoot,
-              onAction: () => onSetRoot(personId),
-            }
-          : {}),
-      });
-      return;
-    }
-
-    if (selectedPersonId !== currentRootId) {
-      this.vp.setSelectionPill({
-        label: outOfTreeLabel || this.messages.selectedPersonFallback,
         actionLabel: this.messages.setAsRoot,
-        onAction: () => onSetRoot(selectedPersonId),
+        onAction: () => onSetRoot(personId),
       });
       return;
     }
 
-    this.vp.setSelectionPill(null);
+    this.vp.setSelectionPill({
+      label: outOfTreeLabel || this.messages.selectedPersonFallback,
+      actionLabel: this.messages.setAsRoot,
+      onAction: () => onSetRoot(selectedPersonId),
+    });
   }
 
   /** Disconnects observers, detaches viewport listeners, and removes DOM nodes on teardown. */

@@ -3,7 +3,13 @@
  */
 
 import type { ExportFormat, ExportOptions, ExportResult, ThemeMode } from '@oaksjs/plugin';
-import { escapeHtml, serializeSvg, svgToPngArrayBuffer } from '@oaksjs/plugin/helpers';
+import {
+  escapeHtml,
+  isColorDark,
+  sanitizeCssColor,
+  serializeSvg,
+  svgToPngArrayBuffer,
+} from '@oaksjs/plugin/helpers';
 import { formatArbrePersonName, type ArbreNode } from './adapter.js';
 import { renderArbreFan } from './fan-renderer.js';
 import type { ArbreMessages } from './i18n.js';
@@ -18,42 +24,6 @@ export interface FanExportParams {
   messages: ArbreMessages;
   format: ExportFormat;
   options?: ExportOptions;
-}
-
-/** Returns true when a CSS background color string represents a light canvas requiring dark ink. */
-function isLightBackground(color: string): boolean {
-  const trimmed = color.trim().toLowerCase();
-  if (!trimmed || trimmed === 'transparent' || trimmed === 'none') return false;
-  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(trimmed);
-  if (hexMatch) {
-    const raw = hexMatch[1]!;
-    const full =
-      raw.length === 3
-        ? raw
-            .split('')
-            .map((c) => c + c)
-            .join('')
-        : raw;
-    const n = Number.parseInt(full, 16);
-    const r = (n >> 16) & 255;
-    const g = (n >> 8) & 255;
-    const b = n & 255;
-    return r * 0.299 + g * 0.587 + b * 0.114 > 155;
-  }
-  const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(trimmed);
-  if (rgbMatch) {
-    const r = Number(rgbMatch[1]);
-    const g = Number(rgbMatch[2]);
-    const b = Number(rgbMatch[3]);
-    return r * 0.299 + g * 0.587 + b * 0.114 > 155;
-  }
-  return (
-    trimmed === 'white' ||
-    trimmed === 'ivory' ||
-    trimmed === 'snow' ||
-    trimmed === 'whitesmoke' ||
-    trimmed === 'ghostwhite'
-  );
 }
 
 /**
@@ -79,20 +49,26 @@ export async function exportFanChart(params: FanExportParams): Promise<ExportRes
   document.body.append(hostEl);
 
   try {
-    const explicitLightBg =
-      typeof options?.backgroundColor === 'string' && isLightBackground(options.backgroundColor);
+    const defaultBg = theme === 'dark' ? '#0f172a' : '#ffffff';
+    const sanitizedBg =
+      typeof options?.backgroundColor === 'string' && options.backgroundColor.trim()
+        ? sanitizeCssColor(options.backgroundColor, defaultBg)
+        : undefined;
     const renderTheme: ThemeMode =
-      format === 'print-html' || (theme === 'dark' && explicitLightBg) ? 'light' : theme;
+      format === 'print-html'
+        ? 'light'
+        : sanitizedBg !== undefined
+          ? isColorDark(sanitizedBg, theme === 'dark')
+            ? 'dark'
+            : 'light'
+          : theme;
     const rootLabel = formatArbrePersonName(hierarchy, messages.unnamed);
-    const title =
-      typeof options?.title === 'string' && options.title.trim() ? options.title.trim() : rootLabel;
+    const customTitle =
+      typeof options?.title === 'string' && options.title.trim() ? options.title.trim() : null;
+    const title = customTitle ?? rootLabel;
     const explicitBg =
       format === 'svg'
-        ? typeof options?.backgroundColor === 'string'
-          ? options.backgroundColor
-          : renderTheme === 'dark'
-            ? '#0f172a'
-            : '#ffffff'
+        ? (sanitizedBg ?? (renderTheme === 'dark' ? '#0f172a' : '#ffffff'))
         : undefined;
 
     renderArbreFan(exportSvg, hierarchy, {
@@ -119,12 +95,7 @@ export async function exportFanChart(params: FanExportParams): Promise<ExportRes
 
     if (format === 'png') {
       const scale = typeof options?.scale === 'number' && options.scale > 0 ? options.scale : 2;
-      const backgroundColor =
-        typeof options?.backgroundColor === 'string'
-          ? options.backgroundColor
-          : renderTheme === 'dark'
-            ? '#0f172a'
-            : '#ffffff';
+      const backgroundColor = sanitizedBg ?? (renderTheme === 'dark' ? '#0f172a' : '#ffffff');
       const data = await svgToPngArrayBuffer(exportSvg, {
         scale,
         backgroundColor,
@@ -141,11 +112,12 @@ export async function exportFanChart(params: FanExportParams): Promise<ExportRes
       const svgText = await serializeSvg(exportSvg, { inlineBlobImages: false });
       const norm = (locale ?? 'en').toLowerCase();
       const lang = norm.startsWith('pl') ? 'pl' : norm.startsWith('fr') ? 'fr' : 'en';
+      const docTitle = customTitle ?? `${messages.title} — ${rootLabel}`;
       const html = `<!doctype html>
 <html lang="${lang}">
 <head>
   <meta charset="utf-8" />
-  <title>${escapeHtml(`${messages.title} — ${rootLabel}`)}</title>
+  <title>${escapeHtml(docTitle)}</title>
   <style>
     @page { margin: 10mm; size: landscape; }
     html, body { margin: 0; padding: 8px; background: #fff; }

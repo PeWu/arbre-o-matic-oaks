@@ -22,11 +22,12 @@ import {
   applyOaksTheme,
   autoMountPlugin,
   createRenderController,
+  formatPersonDisplayName,
   injectStyle,
   isCancelledError,
   isPartialSubgraph,
 } from '@oaksjs/plugin/helpers';
-import { buildArbreHierarchy, type ArbreNode } from './adapter.js';
+import { buildArbreHierarchy, findArbreNodeById, type ArbreNode } from './adapter.js';
 import { exportFanChart } from './export.js';
 import { renderArbreFan, updateFanSelection } from './fan-renderer.js';
 import { getMessages, type ArbreMessages } from './i18n.js';
@@ -51,6 +52,8 @@ export class ArbreFanController {
   private selectedPersonId: string | null;
   private lastData: SimpleData | null = null;
   private lastHierarchy: ArbreNode | null = null;
+  private readonly externalPersonNames = new Map<string, string>();
+  private externalResolveSeq = 0;
   private viewState: ViewState = 'idle';
   private isPartialDataset = false;
   private destroyed = false;
@@ -80,6 +83,7 @@ export class ArbreFanController {
     }
     this.currentRootId = personId;
     this.viewport.resetZoomFlag();
+    this.refreshSelectionPill();
     await this.loadData();
   }
 
@@ -272,31 +276,71 @@ export class ArbreFanController {
     this.refreshSelectionPill();
   }
 
-  /** Resolves a display name for an out-of-tree selection if present in `lastData`. */
+  /** Resolves a display name for an out-of-tree selection from `lastData` or cached `getPeople` results. */
   private resolveOutOfTreeLabel(personId: string | null): string | undefined {
-    if (!personId || !this.lastData) return undefined;
-    const ind = this.lastData.individuals.find((p) => p.id === personId);
-    if (!ind) return undefined;
-    const full =
-      `${ind.name.given ?? ''} ${ind.name.surname ?? ''}`.trim() || (ind.name.full ?? '').trim();
-    return full || this.messages.unnamed;
+    if (!personId) return undefined;
+    if (this.lastData) {
+      const ind = this.lastData.individuals.find((p) => p.id === personId);
+      if (ind) {
+        return formatPersonDisplayName(ind, this.messages.unnamed);
+      }
+    }
+    const cached = this.externalPersonNames.get(personId);
+    if (cached !== undefined) {
+      return cached || this.messages.unnamed;
+    }
+    return undefined;
+  }
+
+  /** Fetches the display name of an off-graph selected person via `getPeople` if not already known. */
+  private maybeResolveExternalPerson(personId: string | null): void {
+    if (!personId || personId === this.currentRootId || !this.lastHierarchy) return;
+    if (findArbreNodeById(this.lastHierarchy, personId)) return;
+    if (this.lastData?.individuals.some((p) => p.id === personId)) return;
+    if (this.externalPersonNames.has(personId)) return;
+    if (typeof this.ctx.getPeople !== 'function') return;
+
+    const seq = ++this.externalResolveSeq;
+    void Promise.resolve(this.ctx.getPeople({ ids: [personId], depth: 0 }))
+      .then((res) => {
+        if (this.destroyed || seq !== this.externalResolveSeq || !res?.data) return;
+        const ind = res.data.individuals.find((p) => p.id === personId);
+        if (!ind) return;
+        const resolved = formatPersonDisplayName(ind, '');
+        this.externalPersonNames.set(personId, resolved);
+        if (this.selectedPersonId === personId) {
+          this.refreshSelectionPill();
+        }
+      })
+      .catch(() => {
+        // Keep localized fallback label when off-graph lookup fails or is unavailable.
+      });
   }
 
   /** Syncs the selection pill with the current hierarchy and selection state. */
   private refreshSelectionPill(): void {
+    const outOfTreeLabel = this.resolveOutOfTreeLabel(this.selectedPersonId);
     this.viewport.updateSelectionPill(
       this.lastHierarchy,
       this.selectedPersonId,
       this.currentRootId,
       (personId) => this.focusPersonAsRoot(personId),
-      this.resolveOutOfTreeLabel(this.selectedPersonId),
+      outOfTreeLabel,
     );
+    if (!outOfTreeLabel) {
+      this.maybeResolveExternalPerson(this.selectedPersonId);
+    }
   }
 
   /** Promotes `personId` to the active root ancestor and notifies the host shell. */
   private focusPersonAsRoot(personId: string): void {
     this.currentRootId = personId;
+    this.selectedPersonId = personId;
     this.viewport.resetZoomFlag();
+    if (this.lastHierarchy) {
+      updateFanSelection(this.viewport.svgEl, this.selectedPersonId);
+    }
+    this.refreshSelectionPill();
     this.ctx.setRootPerson(personId);
     void this.loadData();
   }

@@ -83,7 +83,7 @@ const COLOR_SCHEMES: Record<ColorSchemeId, ColorSchemeSpec> = {
   birthdate: {
     type: 'gradient',
     f: (d) => d.birth.date?.year ?? null,
-    colorStart: '#7c8594',
+    colorStart: '#5b6474',
     colorEnd: '#bafcff',
     darkColorStart: '#273449',
     darkColorEnd: '#145d75',

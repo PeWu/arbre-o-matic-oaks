@@ -18,7 +18,7 @@
   "networkAccess": [],
   "supportedFormats": ["simple"],
   "capabilities": {
-    "queries": ["getAncestors"],
+    "queries": ["getAncestors", "getPeople"],
     "requiresCompleteDataset": false
   }
 }
