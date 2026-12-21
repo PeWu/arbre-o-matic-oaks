@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.9] - 2026-12-21
+
+- Upgrade to `@oaksjs/plugin` 0.1.8 to restore wedge click and double-click interactions in real browsers
+
 ## [0.1.8] - 2026-12-21
 
 - Resolve names for selected relatives outside the current ancestor fan so the selection bar shows their real name
