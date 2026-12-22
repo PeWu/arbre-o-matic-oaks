@@ -3,7 +3,7 @@
  * End-to-end OAKS v1 MessageChannel protocol tests using `createMockPluginHost`.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPlugin, type SimpleData } from '@oaksjs/plugin';
 import { createMockPluginHost } from '@oaksjs/devtools/test-harness';
 import { createArbrePluginCallbacks } from './index.js';
@@ -73,6 +73,7 @@ describe('Arbre-o-matic OAKS protocol integration (createMockPluginHost)', () =>
       await host.waitForBooted();
       const ready = await host.init({ rootPersonId: 'I1', locale: 'en', theme: 'light' });
 
+      await vi.waitFor(() => expect(document.querySelector('.aom-wedge')).not.toBeNull());
       expect(ready.supportedExports).toEqual(['svg', 'png', 'print-html']);
       expect(ready.settingsSchema?.sections).toHaveLength(2);
       expect(host.queries).toHaveLength(1);
@@ -87,18 +88,18 @@ describe('Arbre-o-matic OAKS protocol integration (createMockPluginHost)', () =>
       )!;
       expect(fatherWedge).not.toBeNull();
       fatherWedge.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      await host.flush();
-      expect(host.selectedPeople).toContain('I2');
+      await vi.waitFor(() => expect(host.selectedPeople).toContain('I2'));
       expect(fatherWedge.getAttribute('aria-pressed')).toBe('true');
 
       // Wedge dblclick notifies host via requestRootPerson
       fatherWedge.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-      await host.flush();
-      expect(host.rootRequests).toContain('I2');
+      await vi.waitFor(() => expect(host.rootRequests).toContain('I2'));
 
       // Locale switch emits updated schema and updates wedge aria-label
       await host.setLocale('pl');
-      expect(host.settingsSchemas.length).toBeGreaterThanOrEqual(1);
+      await vi.waitFor(() =>
+        expect(host.settingsSchemas.at(-1)?.sections[0]?.title).toBe('Geometria wachlarza'),
+      );
       expect(
         document.querySelector('.aom-wedge[data-person-id="I2"]')?.getAttribute('aria-label'),
       ).toContain('Sosa nr 1');
@@ -110,7 +111,7 @@ describe('Arbre-o-matic OAKS protocol integration (createMockPluginHost)', () =>
       // Settings change with new generations triggers another getAncestors query
       const prevQueries = host.queries.length;
       await host.setSettings({ generations: 4, colorScheme: 'generation' });
-      expect(host.queries.length).toBe(prevQueries + 1);
+      await vi.waitFor(() => expect(host.queries.length).toBe(prevQueries + 1));
 
       // SVG export returns standalone XML
       const exported = await host.exportChart('svg', { backgroundColor: '#ffffff' });

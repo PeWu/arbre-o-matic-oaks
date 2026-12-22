@@ -173,11 +173,11 @@ export function buildArbreHierarchy(
 
   const maxHeight = Math.max(0, options.maxGenerations - 1);
 
-  const countChildren = (ind: SimpleIndividual): number => {
+  const countChildren = (ind: SimpleIndividual): number | null => {
     const childIds = new Set<string>();
     for (const fid of ind.fams) {
       const fam = index.getFamily(fid);
-      if (!fam) continue;
+      if (!fam) return null;
       for (const cid of fam.children) childIds.add(cid);
     }
     return childIds.size;

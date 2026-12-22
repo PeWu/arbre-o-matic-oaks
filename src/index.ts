@@ -24,7 +24,6 @@ import {
   createRenderController,
   formatPersonDisplayName,
   injectStyle,
-  isCancelledError,
   isPartialSubgraph,
 } from '@oaksjs/plugin/helpers';
 import { buildArbreHierarchy, findArbreNodeById, type ArbreNode } from './adapter.js';
@@ -188,10 +187,13 @@ export class ArbreFanController {
       return;
     }
 
-    if (!this.lastHierarchy) {
-      this.viewState = 'loading';
-      this.viewport.showEmpty(this.messages.loading);
-    }
+    // Keep the requested root, rendered tree and exported content in one revision.
+    this.lastHierarchy = null;
+    this.lastData = null;
+    this.isPartialDataset = false;
+    this.viewport.hideNotice();
+    this.viewState = 'loading';
+    this.viewport.showEmpty(this.messages.loading);
 
     try {
       const res = await this.ctx.getAncestors(
@@ -210,8 +212,9 @@ export class ArbreFanController {
         this.viewport.hideNotice();
       }
       this.rebuildFromData(true);
-    } catch (err) {
-      if (isCancelledError(err) || !isCurrent() || this.destroyed) return;
+    } catch {
+      // Obsolete loads are silent. A still-current cancellation needs a terminal state.
+      if (!isCurrent() || this.destroyed) return;
       this.lastData = null;
       this.lastHierarchy = null;
       this.isPartialDataset = false;
@@ -353,20 +356,20 @@ export function createArbrePluginCallbacks(): OaksPluginCallbacks<'simple'> {
   return {
     async onInit(init, ctx) {
       controller = new ArbreFanController(init, ctx);
-      await controller.mount();
+      void controller.mount();
       return {
         settingsSchema: buildSettingsSchema(init.locale),
         supportedExports: ['svg', 'png', 'print-html'],
       };
     },
     async onRootPersonChange(personId) {
-      await controller?.setRoot(personId);
+      void controller?.setRoot(personId);
     },
     onSelectedPersonChange(personId) {
       controller?.setSelected(personId);
     },
     async onSettingsChange(settings) {
-      await controller?.updateSettings(settings);
+      void controller?.updateSettings(settings);
     },
     onThemeChange(theme) {
       controller?.setTheme(theme);

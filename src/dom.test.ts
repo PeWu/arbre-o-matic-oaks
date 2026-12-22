@@ -126,6 +126,54 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     vi.restoreAllMocks();
   });
 
+  it('distinguishes missing spouse families from known zero and deduplicates child IDs', () => {
+    const data = createFixtureData();
+    const root = data.individuals[0]!;
+    const count = () =>
+      buildArbreHierarchy(data, root.id, {
+        maxGenerations: 2,
+        showMissing: false,
+        yearsOnly: true,
+        placesMode: 'none',
+      })!.childrenCount;
+    expect(count()).toBe(0);
+    root.fams.push('F2', 'F3');
+    expect(count()).toBeNull();
+    data.families.push({ id: 'F2', husb: root.id, children: ['C1', 'C2'] });
+    expect(count()).toBeNull();
+    data.families.push({ id: 'F3', husb: root.id, children: ['C2', 'C3'] });
+    expect(count()).toBe(3);
+  });
+
+  it.each([180, 210, 360])('fits the normalized chronological root at %i degrees', (angleDeg) => {
+    for (const showMarriages of [false, true]) {
+      const data = createFixtureData();
+      data.individuals[1]!.birth = { date: { year: 1996 } };
+      delete data.families[0]!.wife;
+      const tree = buildArbreHierarchy(data, 'I1', {
+        maxGenerations: 2,
+        showMissing: false,
+        yearsOnly: true,
+        placesMode: 'none',
+      })!;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const { height } = renderArbreFan(svg, tree, {
+        ...parseSettings(undefined),
+        angleDeg,
+        showMarriages,
+        chronologyMode: true,
+        theme: 'light',
+        selectedPersonId: null,
+        unknownLabel: 'N.N.',
+        dimensions: 1000,
+      });
+      const diskRadius =
+        (500 * tree.weight) /
+        (tree.weight + tree.children![0]!.weight + (showMarriages ? 0.22 : 0));
+      expect(0.03 * height + 0.94 * (500 + diskRadius)).toBeLessThanOrEqual(height);
+    }
+  });
+
   it('adds keyboard navigation, aria-label, N.N. fallback, and in-place selection ring on SVG wedges', () => {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     document.body.append(svg);
@@ -250,6 +298,10 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
       format: 'svg',
     });
     const svgText = String(svgRes.data);
+    for (const serialized of [svgText, html]) {
+      expect(serialized).toContain('aria-label=');
+      expect(serialized).not.toMatch(/role="button"|aria-pressed=|tabindex=/);
+    }
     expect(svgText).toContain('class="aom-bg-rect"');
     expect(svgText).toContain('fill="#0f172a"');
 
@@ -479,10 +531,13 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(document.querySelector('.aom-wedge')?.getAttribute('stroke')).toBe('#64748b');
 
-    // CANCELLED protocol error is swallowed without entering error state
+    // A current cancellation must not leave a stale chart or a permanent loading state.
     (ctx.getAncestors as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
       new OaksProtocolError({ code: 'CANCELLED', message: 'cancelled', retryable: true }),
     );
+    await ctrl.setRoot('I2');
+    expect(emptyEl.textContent).toBe(getMessages('fr').loadError);
+    await expect(ctrl.handleExport('svg')).rejects.toThrow();
     await ctrl.setRoot('I2');
     expect(emptyEl.hidden).toBe(true);
 

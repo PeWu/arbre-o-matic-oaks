@@ -59,3 +59,16 @@ body,
   fill: none;
   pointer-events: none;
 }
+
+/* Reserve room for four 44px touch targets, gaps, padding and both insets. */
+.aom-viewport ~ .oaks-selection-pill {
+  box-sizing: border-box;
+  max-width: min(360px, calc(100% - 244px));
+}
+@media (max-width: 520px) {
+  .aom-viewport ~ .oaks-selection-pill {
+    bottom: 76px;
+    max-width: calc(100% - 28px);
+    flex-wrap: wrap;
+  }
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.10] - 2026-12-22
+
+- Upgrade to @oaksjs/plugin 0.1.9 and @oaksjs/devtools 0.3.4, and decouple init readiness from data fetches.
+- Keep the center of chronological fans in view and remove inactive buttons from SVG and print exports.
+- Use neutral colors for missing family counts and keep the selection bar clear of touch controls.
+
 ## [0.1.9] - 2026-12-21
 
 - Upgrade to `@oaksjs/plugin` 0.1.8 to restore wedge click and double-click interactions in real browsers

@@ -57,7 +57,7 @@ export function updateFanSelection(
     const pid = wedge.getAttribute('data-person-id') || null;
     const isSelected = Boolean(selectedPersonId && pid === selectedPersonId);
     wedge.classList.toggle('is-selected', isSelected);
-    if (pid) {
+    if (pid && wedge.getAttribute('role') === 'button') {
       wedge.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
     } else {
       wedge.removeAttribute('aria-pressed');
@@ -223,7 +223,8 @@ export function renderArbreFan(
   const width = 2 * radius;
   const fanHeight =
     radius +
-    Math.max(radius * Math.cos(Math.PI - angleRad / 2), (radius * weightRadiusFirst) / totalWeight);
+    Math.max(radius * Math.cos(Math.PI - angleRad / 2), (radius * data.weight) / totalWeight);
+  const interactive = Boolean(callbacks.onSelectPerson || callbacks.onFocusPerson);
   const hasTitle = Boolean(config.title?.trim());
   const titleSize = 0.055 * radius;
   const titleBlock = hasTitle ? titleSize * 1.8 : 0;
@@ -311,8 +312,8 @@ export function renderArbreFan(
     .attr('class', (d) => `aom-wedge${d.data.id ? ' is-known' : ' is-empty'}`)
     .attr('data-person-id', (d) => d.data.id ?? '')
     .attr('data-sosa', (d) => String(d.data.sosa))
-    .attr('tabindex', (d) => (d.data.id ? '0' : null))
-    .attr('role', (d) => (d.data.id ? 'button' : null))
+    .attr('tabindex', (d) => (interactive && d.data.id ? '0' : null))
+    .attr('role', (d) => (interactive && d.data.id ? 'button' : null))
     .attr('aria-label', (d) => buildAriaLabel(d))
     .attr('d', (d) => individualArc(d) ?? '')
     .attr('fill', (d) => {
