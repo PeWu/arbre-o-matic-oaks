@@ -38,6 +38,7 @@ export interface FanRenderConfig {
 }
 
 const SELECTION_RING_STROKE_WIDTH = '0.042px';
+const SELECTION_HALO_STROKE_WIDTH = '0.11px';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 let renderSeq = 0;
 
@@ -73,11 +74,20 @@ export function updateFanSelection(
   overlay.replaceChildren();
 
   for (const d of selectedPaths) {
+    const halo = document.createElementNS(SVG_NS, 'path');
+    halo.setAttribute('class', 'aom-selection-halo');
+    halo.setAttribute('d', d);
+    halo.setAttribute('fill', 'none');
+    halo.setAttribute('stroke', 'var(--oaks-selection-soft, rgba(15, 23, 42, 0.24))');
+    halo.setAttribute('stroke-width', SELECTION_HALO_STROKE_WIDTH);
+    halo.setAttribute('stroke-linejoin', 'round');
+    overlay.append(halo);
+
     const ring = document.createElementNS(SVG_NS, 'path');
     ring.setAttribute('class', 'aom-selection-ring');
     ring.setAttribute('d', d);
     ring.setAttribute('fill', 'none');
-    ring.setAttribute('stroke', 'var(--oaks-accent, #2563eb)');
+    ring.setAttribute('stroke', 'var(--oaks-selection, #0f172a)');
     ring.setAttribute('stroke-width', SELECTION_RING_STROKE_WIDTH);
     ring.setAttribute('stroke-linejoin', 'round');
     overlay.append(ring);
@@ -343,6 +353,34 @@ export function renderArbreFan(
         event.stopPropagation();
         callbacks.onSelectPerson?.(d.data);
       }
+    })
+    .on('focus', (event) => {
+      const focusOverlay = svgElement.querySelector<SVGGElement>('.aom-focus-overlay');
+      if (!focusOverlay) return;
+      focusOverlay.replaceChildren();
+      const target = event.currentTarget as SVGPathElement | null;
+      if (!target) return;
+      let isFocusVisible = false;
+      try {
+        isFocusVisible = target.matches(':focus-visible');
+      } catch {
+        // Ignore environments without :focus-visible selector support
+      }
+      if (!isFocusVisible) return;
+      const d = target.getAttribute('d');
+      if (!d) return;
+      const ring = document.createElementNS(SVG_NS, 'path');
+      ring.setAttribute('class', 'aom-focus-ring');
+      ring.setAttribute('d', d);
+      ring.setAttribute('fill', 'none');
+      ring.setAttribute('stroke', 'var(--oaks-accent, #2563eb)');
+      ring.setAttribute('stroke-width', '2.5px');
+      ring.setAttribute('stroke-linejoin', 'round');
+      ring.setAttribute('vector-effect', 'non-scaling-stroke');
+      focusOverlay.append(ring);
+    })
+    .on('blur', () => {
+      svgElement.querySelector<SVGGElement>('.aom-focus-overlay')?.replaceChildren();
     });
 
   // Marriage rings
@@ -634,6 +672,7 @@ export function renderArbreFan(
   }
 
   g.append('g').attr('class', 'aom-selection-overlay').attr('pointer-events', 'none');
+  g.append('g').attr('class', 'aom-focus-overlay').attr('pointer-events', 'none');
   updateFanSelection(svgElement, config.selectedPersonId);
 
   autoFitTextPaths(svgElement);
