@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.11] - 2026-12-23
+
+- Fix the oversized focus blob on clicked and keyboard-focused fan wedges by replacing the CSS outline with a crisp curved non-scaling focus ring.
+- Switch the selected wedge ring to a neutral border with a soft translucent halo using the shared OAKS selection theme tokens.
+- Upgrade to @oaksjs/plugin 0.1.10.
+
 ## [0.1.10] - 2026-12-22
 
 - Upgrade to @oaksjs/plugin 0.1.9 and @oaksjs/devtools 0.3.4, and decouple init readiness from data fetches.

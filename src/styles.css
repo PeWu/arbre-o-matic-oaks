@@ -49,15 +49,36 @@ body,
   filter: brightness(1.12);
 }
 
+.aom-wedge.is-known:focus,
 .aom-wedge.is-known:focus-visible {
-  outline: 2px solid var(--oaks-accent, #2563eb);
-  outline-offset: -1px;
+  outline: none;
+}
+
+.aom-selection-halo {
+  stroke: var(--oaks-selection-soft, rgba(15, 23, 42, 0.24));
+  fill: none;
+  pointer-events: none;
+}
+
+[data-theme='dark'] .aom-selection-halo {
+  stroke: var(--oaks-selection-soft, rgba(248, 250, 252, 0.3));
 }
 
 .aom-selection-ring {
+  stroke: var(--oaks-selection, #0f172a);
+  fill: none;
+  pointer-events: none;
+}
+
+[data-theme='dark'] .aom-selection-ring {
+  stroke: var(--oaks-selection, #f8fafc);
+}
+
+.aom-focus-ring {
   stroke: var(--oaks-accent, #2563eb);
   fill: none;
   pointer-events: none;
+  vector-effect: non-scaling-stroke;
 }
 
 /* Reserve room for four 44px touch targets, gaps, padding and both insets. */
