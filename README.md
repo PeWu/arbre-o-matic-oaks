@@ -8,7 +8,7 @@ Genealogical fan chart (_éventail généalogique_) plugin for [OAKS v1](https:/
 
 Load this plugin in any OAKS v1 shell using its versioned manifest URL:
 
-- **v0.1.11 manifest:** https://pewu.github.io/arbre-o-matic-oaks/v0.1.11/manifest.json
+- **v0.1.12 manifest:** https://pewu.github.io/arbre-o-matic-oaks/v0.1.12/manifest.json
 
 ## Features
 
@@ -16,7 +16,7 @@ Load this plugin in any OAKS v1 shell using its versioned manifest URL:
 - **Chronological spacing:** Optional time-weighted radial depths based on real birth-year intervals
 - **11 color schemes:** Sex, Generation, Surname, Birth town, Birth region/country, Lifespan, Marriage age, Birth year, Occupation, Children count, and Classic monochrome
 - **Adaptive SVG typography:** Curved arc labels for inner generations, radial labels for outer rings (2–10 generations), and automatic font-size fitting
-- **Interactive exploration & exports:** Smooth pan and zoom, click to select, double-click or use the selection pill to re-root, EN/PL/FR localization, light/dark themes, and SVG/PNG/printable HTML exports
+- **Interactive exploration & exports:** Smooth pan and zoom, click to select, double-click or use the selection pill to re-root, localization in 15 languages, light/dark themes, and SVG/PNG/printable HTML exports
 - **Zero-egress offline bundle:** Runs inside `<iframe sandbox="allow-scripts">` with zero external network requests
 
 ## Development

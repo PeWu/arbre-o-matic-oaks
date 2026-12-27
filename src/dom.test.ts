@@ -340,6 +340,29 @@ describe('Arbre-o-matic DOM, keyboard, export & protocol behavior', () => {
       format: 'print-html',
     });
     expect(String(unnamedPrint.data)).toContain('— N.N.</title>');
+
+    // Print HTML resolves primary subtag across all supported locales
+    const dePrint = await exportFanChart({
+      hierarchy: tree,
+      rootPersonId: 'I1',
+      settings: parseSettings(undefined),
+      theme: 'light',
+      locale: 'de-DE',
+      messages: getMessages('de-DE'),
+      format: 'print-html',
+    });
+    expect(String(dePrint.data)).toContain('<html lang="de">');
+
+    const ukPrint = await exportFanChart({
+      hierarchy: tree,
+      rootPersonId: 'I1',
+      settings: parseSettings(undefined),
+      theme: 'light',
+      locale: 'uk_UA.UTF-8',
+      messages: getMessages('uk_UA.UTF-8'),
+      format: 'print-html',
+    });
+    expect(String(ukPrint.data)).toContain('<html lang="uk">');
   });
 
   it('handles partial dataset notice, in-place selection, out-of-tree pill, deduplicated setRoot, error states & destroy', async () => {

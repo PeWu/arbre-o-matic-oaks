@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.12] - 2026-12-27
+
+- Add 12 new languages (15 total) across the interface, manifest metadata, printable exports, and plugin descriptions.
+- Clean up plugin description wording and formatting.
+
 ## [0.1.11] - 2026-12-23
 
 - Fix the oversized focus blob on clicked and keyboard-focused fan wedges by replacing the CSS outline with a crisp curved non-scaling focus ring.

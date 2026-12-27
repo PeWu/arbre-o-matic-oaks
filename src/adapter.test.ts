@@ -9,7 +9,7 @@ import type { SimpleData } from '@oaksjs/plugin/types';
 import manifest from '../manifest.json' with { type: 'json' };
 import { buildArbreHierarchy, findArbreNodeById, formatArbrePersonName } from './adapter.js';
 import { createColorResolver, type ColorSchemeId } from './colors.js';
-import { getMessages } from './i18n.js';
+import { getMessages, resolveLocale, SUPPORTED_LOCALES } from './i18n.js';
 import { buildSettingsSchema, parseSettings } from './settings.js';
 import { applyGenerationWeights } from './weights.js';
 
@@ -309,7 +309,7 @@ describe('Arbre-o-matic adapter, weights, colors, settings & i18n', () => {
       placesMode: 'reduced',
     });
 
-    for (const locale of ['en', 'pl', 'fr']) {
+    for (const locale of SUPPORTED_LOCALES) {
       const schema = buildSettingsSchema(locale);
       expect(schema.sections).toHaveLength(2);
       const keys = schema.sections.flatMap((s) => s.fields.map((f) => f.key));
@@ -335,24 +335,84 @@ describe('Arbre-o-matic adapter, weights, colors, settings & i18n', () => {
     }
   });
 
-  it('keeps i18n catalogs in sync with manifest.json for EN, PL, and FR', () => {
-    const en = getMessages('en');
-    const pl = getMessages('pl');
-    const fr = getMessages('fr');
+  it('keeps all 15 i18n catalogs in exact parity with EN and manifest.json', () => {
+    expect([...SUPPORTED_LOCALES].sort()).toEqual([
+      'bg',
+      'cs',
+      'de',
+      'en',
+      'es',
+      'fi',
+      'fr',
+      'hu',
+      'it',
+      'nl',
+      'pl',
+      'pt',
+      'ru',
+      'sv',
+      'uk',
+    ]);
 
+    const en = getMessages('en');
+    const enKeys = Object.keys(en).sort();
     expect(en.title).toBe(manifest.title);
-    expect(pl.title).toBe(manifest.locales.pl.title);
-    expect(fr.title).toBe(manifest.locales.fr.title);
     expect(manifest.capabilities.queries).toEqual(['getAncestors', 'getPeople']);
 
-    for (const catalog of [en, pl, fr]) {
+    const manifestLocales = manifest.locales as Record<
+      string,
+      { title: string; description: string; readme?: string }
+    >;
+    expect(Object.keys(manifestLocales).sort()).toEqual(
+      SUPPORTED_LOCALES.filter((l) => l !== 'en').sort(),
+    );
+
+    for (const locale of SUPPORTED_LOCALES) {
+      expect(resolveLocale(locale)).toBe(locale);
+      expect(resolveLocale(`${locale.toUpperCase()}-XX`)).toBe(locale);
+      expect(resolveLocale(` ${locale}_YY.UTF-8@euro `)).toBe(locale);
+
+      const catalog = getMessages(locale);
+      expect(Object.keys(catalog).sort(), `key mismatch for ${locale}`).toEqual(enKeys);
+
+      if (locale !== 'en') {
+        const entry = manifestLocales[locale];
+        expect(entry, `missing manifest.locales.${locale}`).toBeDefined();
+        expect(catalog.title).toBe(entry.title);
+        expect(entry.title.length).toBeLessThanOrEqual(120);
+        expect(entry.description.trim().length).toBeGreaterThan(0);
+        expect(entry.description.length).toBeLessThanOrEqual(500);
+        expect(entry.readme).toBeUndefined();
+      }
+
       for (const [key, value] of Object.entries(catalog)) {
+        const enValue = en[key as keyof typeof en];
+        expect(typeof value, `type mismatch for ${locale}.${key}`).toBe(typeof enValue);
         if (typeof value === 'string') {
-          expect(value.trim().length, `empty string for ${key}`).toBeGreaterThan(0);
+          expect(value.trim().length, `empty string for ${locale}.${key}`).toBeGreaterThan(0);
         } else {
-          expect(value(1).trim().length, `empty formatted sosa for ${key}`).toBeGreaterThan(0);
+          const formatted = value(42);
+          expect(
+            formatted.trim().length,
+            `empty formatted sosa for ${locale}.${key}`,
+          ).toBeGreaterThan(0);
+          expect(formatted, `missing numeric placeholder for ${locale}.${key}`).toContain('42');
         }
       }
+    }
+
+    for (const fallback of [
+      undefined,
+      '',
+      '  ',
+      'xx',
+      'zz-ZZ',
+      'ja-JP',
+      'constructor',
+      'toString',
+    ]) {
+      expect(resolveLocale(fallback)).toBe('en');
+      expect(getMessages(fallback)).toBe(en);
     }
   });
 });

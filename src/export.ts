@@ -12,7 +12,7 @@ import {
 } from '@oaksjs/plugin/helpers';
 import { formatArbrePersonName, type ArbreNode } from './adapter.js';
 import { renderArbreFan } from './fan-renderer.js';
-import type { ArbreMessages } from './i18n.js';
+import { resolveLocale, type ArbreMessages } from './i18n.js';
 import type { PluginSettings } from './settings.js';
 
 export interface FanExportParams {
@@ -110,8 +110,7 @@ export async function exportFanChart(params: FanExportParams): Promise<ExportRes
 
     if (format === 'print-html') {
       const svgText = await serializeSvg(exportSvg, { inlineBlobImages: false });
-      const norm = (locale ?? 'en').toLowerCase();
-      const lang = norm.startsWith('pl') ? 'pl' : norm.startsWith('fr') ? 'fr' : 'en';
+      const lang = resolveLocale(locale);
       const docTitle = customTitle ?? `${messages.title} — ${rootLabel}`;
       const html = `<!doctype html>
 <html lang="${lang}">
